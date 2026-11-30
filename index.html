@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Timer - Countdown</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js untuk efek suara sintetis (Klik & Sirene tanpa file eksternal) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font Digital 7-Segment & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Orbitron:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom SVG / CSS 7-Segment Styling untuk menyerupai vClock */
+        @import url('https://fonts.cdnfonts.com/css/digital-7-mono');
+
+        body {
+            background-color: #0e0e0e;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Latar Belakang Wavy Grid Animasi (Persis seperti referensi + animasi mengalir) */
+        .wavy-grid-layer {
+            position: fixed;
+            inset: -120px;
+            z-index: 0;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23525252' stroke-width='1.35' stroke-linecap='round' opacity='0.55'%3E%3Cpath d='M0 40 Q30 37 60 40 T120 40 T180 40 T240 40'/%3E%3Cpath d='M0 100 Q30 103 60 100 T120 100 T180 100 T240 100'/%3E%3Cpath d='M0 160 Q30 157 60 160 T120 160 T180 160 T240 160'/%3E%3Cpath d='M0 220 Q30 223 60 220 T120 220 T180 220 T240 220'/%3E%3Cpath d='M40 0 Q37 30 40 60 T40 120 T40 180 T40 240'/%3E%3Cpath d='M100 0 Q103 30 100 60 T100 120 T100 180 T100 240'/%3E%3Cpath d='M160 0 Q157 30 160 60 T160 120 T160 180 T160 240'/%3E%3Cpath d='M220 0 Q223 30 220 60 T220 120 T220 180 T220 240'/%3E%3C/g%3E%3C/svg%3E");
+            background-size: 240px 240px;
+            animation: gridWaveFlow 16s linear infinite;
+            will-change: transform;
+        }
+
+        .wavy-grid-vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 45%, rgba(36, 36, 36, 0.25) 0%, rgba(12, 12, 12, 0.72) 62%, rgba(4, 4, 4, 0.96) 100%);
+        }
+
+        @keyframes gridWaveFlow {
+            0% {
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+            50% {
+                transform: translate3d(-120px, -60px, 0) scale(1.015);
+            }
+            100% {
+                transform: translate3d(-240px, -120px, 0) scale(1);
+            }
+        }
+
+        .digital-font {
+            font-family: 'Digital-7 Mono', 'Orbitron', monospace;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.04em;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.25);
+            display: inline-block;
+            will-change: transform, opacity;
+        }
+
+        /* Animasi detak halus setiap detik saat angka berubah */
+        @keyframes digitTick {
+            0% {
+                transform: scale(1.045) translateY(-2px);
+                filter: brightness(1.3);
+            }
+            100% {
+                transform: scale(1) translateY(0);
+                filter: brightness(1);
+            }
+        }
+
+        .digit-tick-anim {
+            animation: digitTick 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Animasi masuk saat web dibuka */
+        @keyframes fadeUpIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-up {
+            animation: fadeUpIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Animasi Modal muncul & menghilang dengan halus (bukan cut) */
+        #setTimerModal {
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+        #setTimerModal.modal-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        #setTimerModal.modal-visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+        #setTimerModal .modal-card {
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+        }
+        #setTimerModal.modal-hidden .modal-card {
+            transform: scale(0.9) translateY(14px);
+            opacity: 0;
+        }
+        #setTimerModal.modal-visible .modal-card {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        /* Animasi Collapse Header yang mulus */
+        #headerMainRow {
+            max-height: 72px;
+            opacity: 1;
+            overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.25s ease,
+                        padding 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #headerMainRow.header-collapsed {
+            max-height: 0px;
+            opacity: 0;
+            padding-top: 0px;
+            padding-bottom: 0px;
+        }
+
+        /* Animasi kedip merah saat 5 detik terakhir & waktu habis */
+        @keyframes pulseWarning {
+            0%, 100% { color: #ef4444; text-shadow: 0 0 32px rgba(239, 68, 68, 0.95); transform: scale(1.03); }
+            50% { color: #ffffff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.4); transform: scale(1); }
+        }
+
+        @keyframes pulseAlarm {
+            0%, 100% { color: #ef4444; text-shadow: 0 0 45px rgba(239, 68, 68, 1); transform: scale(1.05); }
+            50% { color: #7f1d1d; text-shadow: 0 0 10px rgba(239, 68, 68, 0.3); transform: scale(0.98); }
+        }
+
+        @keyframes screenRedPulse {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
+            50% { box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.28); }
+        }
+
+        .warning-active {
+            animation: pulseWarning 0.5s infinite ease-in-out;
+        }
+
+        .alarm-active {
+            animation: pulseAlarm 0.5s infinite ease-in-out;
+        }
+
+        .screen-alarm-glow {
+            animation: screenRedPulse 0.7s infinite ease-in-out;
+        }
+
+        /* Transisi tombol interaktif */
+        .btn-smooth {
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.2s ease,
+                        box-shadow 0.2s ease,
+                        border-color 0.2s ease;
+        }
+        .btn-smooth:hover {
+            transform: translateY(-1.5px);
+        }
+        .btn-smooth:active {
+            transform: scale(0.95) translateY(0);
+        }
+
+        /* Mode Fullscreen Penuh Layar dengan transisi halus */
+        #mainArea {
+            transition: background-color 0.35s ease, padding 0.35s ease;
+        }
+        body.is-fullscreen {
+            overflow: hidden;
+        }
+        body.is-fullscreen header,
+        body.is-fullscreen section {
+            display: none !important;
+        }
+        body.is-fullscreen #mainArea {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            min-height: 100vh;
+            background-color: transparent;
+            z-index: 40;
+            padding: 1rem;
+            animation: fadeUpIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        body.is-fullscreen #timeDisplay {
+            font-size: clamp(6rem, 25vw, 18rem) !important;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #262626;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#0e0e0e] text-white relative">
+
+    <!-- Animated Wavy Grid Background Layer & Vignette -->
+    <div class="wavy-grid-layer" aria-hidden="true"></div>
+    <div class="wavy-grid-vignette" aria-hidden="true"></div>
+
+    <!-- Top Header Bar (Mirip vClock dengan tombol panah bawah) -->
+    <header id="topHeader" class="w-full bg-[#242424]/95 backdrop-blur-sm border-b border-[#3a3a3a] sticky top-0 z-20 transition-all duration-300">
+        <div id="headerMainRow" class="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between">
+            <!-- Menu Button (Buka Modal Set Timer) -->
+            <button id="menuBtn" class="p-2 text-gray-300 hover:text-white rounded-lg transition" title="Atur Timer">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+
+            <!-- Title -->
+            <h1 class="text-sm sm:text-base md:text-lg font-normal text-gray-200 tracking-wide truncate px-2">
+                Countdown - Knzaaax
+            </h1>
+
+            <!-- Settings / Sound Toggle Icon -->
+            <button id="soundToggleBtn" class="p-2 text-gray-300 hover:text-white rounded-lg transition flex items-center gap-1" title="Pengaturan Suara">
+                <svg id="soundOnIcon" class="w-6 h-6 text-[#ff9500]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+                <svg id="soundOffIcon" class="w-6 h-6 text-gray-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Baris Panah Bawah (Chevron) seperti vClock -->
+        <div class="w-full flex justify-center pb-1.5 -mt-1">
+            <button id="toggleHeaderChevronBtn" class="px-6 py-0.5 text-gray-300 hover:text-white transition" title="Sembunyikan/Tampilkan Header">
+                <svg id="headerChevronIcon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Timer Canvas Area -->
+    <main id="mainArea" class="flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-8 min-h-[82vh] animate-fade-up">
+        
+        <!-- Top Bar Controls inside Main Area (Volume + Test Siren di atas, serta Share, Zoom, Fullscreen) -->
+        <div class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-0 sm:absolute sm:top-4 sm:left-0 sm:right-0 sm:mx-auto sm:px-6 z-10">
+            <!-- Kontrol Volume & Tombol Test Siren di Bagian Atas -->
+            <div class="flex items-center gap-2 bg-[#141414]/90 border border-[#2a2a2a] px-3 py-1.5 rounded-full shadow transition-all duration-200 hover:border-[#3f3f3f]">
+                <svg class="w-4 h-4 text-[#ff9500] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z"></path>
+                </svg>
+                <span class="text-xs text-gray-400">Vol</span>
+                <input type="range" id="volumeSlider" min="0" max="100" value="80" 
+                       class="w-20 sm:w-28 h-1.5 bg-[#333333] rounded-lg appearance-none cursor-pointer accent-[#ff9500]">
+                <span id="volumeValue" class="w-8 text-right text-xs text-gray-300 font-medium">80%</span>
+                <span class="text-[#333333]">|</span>
+                <button id="topTestSirenBtn" type="button"
+                        class="btn-smooth text-xs bg-[#262626] hover:bg-[#363636] text-[#ff9500] border border-[#3a3a3a] px-2.5 py-1 rounded-full flex items-center gap-1"
+                        title="Tes Suara Sirene">
+                    <span>🔊 Test Siren</span>
+                </button>
+            </div>
+
+            <!-- Top-Right Utility Icons (Share, Zoom Out -, Zoom In +, Fullscreen) -->
+            <div class="flex items-center gap-2 sm:gap-3 text-gray-400 ml-auto">
+                <!-- Share / Copy Link -->
+                <button id="shareBtn" class="p-2 hover:text-white transition rounded-full" title="Bagikan Timer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="18" cy="5" r="3" stroke-width="1.8"></circle>
+                        <circle cx="6" cy="12" r="3" stroke-width="1.8"></circle>
+                        <circle cx="18" cy="19" r="3" stroke-width="1.8"></circle>
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" stroke-width="1.8"></line>
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" stroke-width="1.8"></line>
+                    </svg>
+                </button>
+
+                <!-- Decrease Font Size (-) -->
+                <button id="zoomOutBtn" class="p-1.5 hover:text-white transition rounded-full" title="Perkecil Tampilan">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" stroke-width="1.6"></circle>
+                        <line x1="8" y1="12" x2="16" y2="12" stroke-width="1.6"></line>
+                    </svg>
+                </button>
+
+                <!-- Increase Font Size (+) -->
+                <button id="zoomInBtn" class="p-1.5 hover:text-white transition rounded-full" title="Perbesar Tampilan">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" stroke-width="1.6"></circle>
+                        <line x1="12" y1="8" x2="12" y2="16" stroke-width="1.6"></line>
+                        <line x1="8" y1="12" x2="16" y2="12" stroke-width="1.6"></line>
+                    </svg>
+                </button>
+
+                <!-- Fullscreen -->
+                <button id="fullscreenBtn" class="p-2 hover:text-white transition rounded-full flex items-center gap-1.5" title="Layar Penuh">
+                    <svg id="fsEnterIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                    </svg>
+                    <svg id="fsExitIcon" class="w-5 h-5 hidden text-[#ff9500]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 9L4 4m0 0v4m0-4h4m7 5l5-5m0 0v4m0-4h-4M9 15l-5 5m0 0v-4m0 4h4m7-5l5 5m0 0v-4m0 4h-4"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Label Nama Timer (Opsional jika diisi user) -->
+        <div id="timerTitleDisplay" class="text-gray-400 text-base sm:text-xl mb-2 tracking-wider uppercase font-light hidden"></div>
+
+        <!-- Digital Clock Display (7-Segment White, Red Blink at <= 5s) -->
+        <div class="my-6 sm:my-10 flex items-center justify-center w-full overflow-hidden">
+            <div id="timeDisplay" 
+                 class="digital-font text-white select-none text-center leading-none transition-all duration-150"
+                 style="font-size: clamp(4.8rem, 20vw, 13rem);">
+                00:00
+            </div>
+        </div>
+
+        <!-- Action Buttons Row (Set Timer, Start/Pause, Reset, Fullscreen, Stop Siren) -->
+        <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-2">
+            <!-- Tombol Hijau Set Timer -->
+            <button id="openSetModalBtn" 
+                    class="btn-smooth bg-[#4ca64c] hover:bg-[#429442] text-white font-medium px-6 py-2.5 rounded-[4px] shadow-md text-sm sm:text-base">
+                Set Timer
+            </button>
+
+            <!-- Tombol Start / Pause -->
+            <button id="startPauseBtn" 
+                    class="btn-smooth bg-[#ff9500] hover:bg-[#e68600] text-black font-semibold px-7 py-2.5 rounded-[4px] shadow-md text-sm sm:text-base">
+                Start
+            </button>
+
+            <!-- Tombol Reset -->
+            <button id="resetBtn" 
+                    class="btn-smooth bg-[#2b2b2b] hover:bg-[#3a3a3a] text-gray-200 font-medium px-5 py-2.5 rounded-[4px] border border-[#3f3f3f] text-sm sm:text-base">
+                Reset
+            </button>
+
+            <!-- Tombol Fullscreen -->
+            <button id="fullscreenActionBtn" 
+                    class="btn-smooth bg-[#2b2b2b] hover:bg-[#3a3a3a] text-gray-200 font-medium px-4 py-2.5 rounded-[4px] border border-[#3f3f3f] text-sm sm:text-base flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                </svg>
+                <span id="fullscreenActionText">Fullscreen</span>
+            </button>
+
+            <!-- Tombol Matikan Sirene (Muncul saat sirene berbunyi) -->
+            <button id="stopSirenBtn" 
+                    class="hidden btn-smooth bg-red-600 hover:bg-red-700 text-white font-semibold px-5 py-2.5 rounded-[4px] shadow-lg animate-bounce text-sm sm:text-base">
+                Matikan Sirene (Stop)
+            </button>
+        </div>
+
+        <!-- Status Audio Indicator -->
+        <div class="mt-6 flex items-center gap-2 text-xs text-gray-500">
+            <span id="clickIndicator" class="w-2 h-2 rounded-full bg-gray-700 transition-colors duration-75"></span>
+            <span id="statusText">Siap menghitung mundur (Suara Klik & Sirene Aktif)</span>
+        </div>
+    </main>
+
+    <!-- Modal Set Timer (Dialog Kustom dengan Animasi Scale & Fade) -->
+    <div id="setTimerModal" class="modal-hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="modal-card bg-[#1e1e1e] border border-[#333333] rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
+            <!-- Modal Header -->
+            <div class="bg-[#2b2b2b] px-5 py-3.5 flex items-center justify-between border-b border-[#3a3a3a]">
+                <h3 class="text-white font-medium text-base">Edit Timer</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-white text-xl leading-none transition-transform duration-200 hover:rotate-90">&times;</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 space-y-5">
+                <!-- Input Jam, Menit, Detik -->
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase">Hours</label>
+                        <input type="number" id="inputHours" min="0" max="99" value="0" 
+                               class="w-full bg-[#121212] border border-[#3a3a3a] focus:border-[#ff9500] rounded px-3 py-2.5 text-center text-xl text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase">Minutes</label>
+                        <input type="number" id="inputMinutes" min="0" max="59" value="0" 
+                               class="w-full bg-[#121212] border border-[#3a3a3a] focus:border-[#ff9500] rounded px-3 py-2.5 text-center text-xl text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase">Seconds</label>
+                        <input type="number" id="inputSeconds" min="0" max="59" value="0" 
+                               class="w-full bg-[#121212] border border-[#3a3a3a] focus:border-[#ff9500] rounded px-3 py-2.5 text-center text-xl text-white outline-none">
+                    </div>
+                </div>
+
+                <!-- Input Judul Timer -->
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1.5">Title (Opsional)</label>
+                    <input type="text" id="inputTitle" placeholder="Contoh: Waktu Ujian / Masak Mie" 
+                           class="w-full bg-[#121212] border border-[#3a3a3a] focus:border-[#ff9500] rounded px-3 py-2 text-sm text-white outline-none">
+                </div>
+
+                <!-- Pilihan Opsi Suara -->
+                <div class="bg-[#141414] p-3 rounded border border-[#2a2a2a] space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-300">Suara "Klik, Klik" tiap detik</span>
+                        <input type="checkbox" id="tickSoundCheckbox" checked class="w-4 h-4 accent-[#ff9500] cursor-pointer">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-300">Suara Sirene saat habis</span>
+                        <input type="checkbox" id="sirenSoundCheckbox" checked class="w-4 h-4 accent-[#ff9500] cursor-pointer">
+                    </div>
+                    <div class="flex items-center justify-between gap-3 pt-1">
+                        <span class="text-sm text-gray-300">Volume Suara</span>
+                        <div class="flex items-center gap-2">
+                            <input type="range" id="modalVolumeSlider" min="0" max="100" value="80" 
+                                   class="w-28 h-1.5 bg-[#333333] rounded-lg appearance-none cursor-pointer accent-[#ff9500]">
+                            <span id="modalVolumeValue" class="text-xs text-gray-300 w-8 text-right">80%</span>
+                        </div>
+                    </div>
+                    <div class="pt-1">
+                        <button type="button" id="testAudioBtn" class="text-xs text-[#ff9500] hover:underline">
+                            🔊 Tes Suara Klik & Sirene
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-[#252525] px-5 py-3 flex items-center justify-end gap-3 border-t border-[#333333]">
+                <button id="cancelModalBtn" class="px-4 py-2 rounded bg-[#333333] hover:bg-[#444444] text-gray-200 text-sm transition">
+                    Cancel
+                </button>
+                <button id="saveStartBtn" class="px-5 py-2 rounded bg-[#4ca64c] hover:bg-[#429442] text-white font-medium text-sm transition">
+                    Start
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Notification Toast (Pengganti alert dengan animasi slide) -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 bg-[#2b2b2b] border border-[#444444] text-white px-4 py-2.5 rounded shadow-lg text-sm opacity-0 translate-y-3 pointer-events-none transition-all duration-300 z-50">
+        Pesan notifikasi
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & VARIABEL UTAMA
+        // ==========================================
+        let initialSeconds = 0; // Default awal 00:00 (nol semua)
+        let remainingSeconds = 0;
+        let timerInterval = null;
+        let isRunning = false;
+        let isSirenPlaying = false;
+        let soundEnabled = true;
+        let tickSoundEnabled = true;
+        let sirenSoundEnabled = true;
+        let masterVolume = 0.8; // Default volume 80%
+        let clickAlternate = false; // Untuk variasi nada "klik" (tinggi-rendah seperti detak jam)
+        let fontScale = 1.0;
+
+        // ==========================================
+        // 2. AUDIO ENGINE MENGGUNAKAN WEB AUDIO API & TONE.JS
+        // ==========================================
+        let audioCtx = null;
+        let sirenOscillator = null;
+        let sirenGain = null;
+        let sirenLfoInterval = null;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            // Buka kunci audio pada mobile/iframe browser dengan buffer hening singkat
+            try {
+                const buffer = audioCtx.createBuffer(1, 1, 22050);
+                const source = audioCtx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(audioCtx.destination);
+                source.start(0);
+            } catch (e) {}
+        }
+
+        /**
+         * Menghasilkan suara "Klik, Klik" mekanis yang tajam dan realistis setiap detik
+         */
+        function playClickSound() {
+            if (!soundEnabled || !tickSoundEnabled) return;
+            try {
+                initAudioContext();
+                const now = audioCtx.currentTime;
+
+                // Oscillator utama untuk bunyi 'klik' tajam
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                // Bergantian frekuensi sedikit antara detik genap & ganjil (efek tik-tok / klik-klik)
+                const freq = clickAlternate ? 1200 : 1500;
+                clickAlternate = !clickAlternate;
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.035);
+
+                // Envelope sangat pendek agar terdengar seperti "klik"
+                const clickVol = Math.max(0.01, 0.75 * masterVolume);
+                gain.gain.setValueAtTime(clickVol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.05);
+
+                // Kedipkan indikator titik oranye kecil di layar
+                const dot = document.getElementById('clickIndicator');
+                if (dot) {
+                    dot.classList.remove('bg-gray-700');
+                    dot.classList.add('bg-[#ff9500]');
+                    setTimeout(() => {
+                        dot.classList.remove('bg-[#ff9500]');
+                        dot.classList.add('bg-gray-700');
+                    }, 120);
+                }
+            } catch (e) {
+                console.error("Audio click error:", e);
+            }
+        }
+
+        /**
+         * Menghasilkan suara SIRENE darurat yang naik-turun saat waktu habis
+         */
+        function startSirenSound() {
+            if (!soundEnabled || !sirenSoundEnabled || isSirenPlaying) return;
+            try {
+                initAudioContext();
+                isSirenPlaying = true;
+                const now = audioCtx.currentTime;
+
+                sirenOscillator = audioCtx.createOscillator();
+                sirenGain = audioCtx.createGain();
+
+                // Gelombang sawtooth memberikan karakter sirene yang nyaring dan jelas
+                sirenOscillator.type = 'sawtooth';
+                sirenOscillator.frequency.setValueAtTime(600, now);
+
+                // Filter lowpass agar tidak terlalu menyakitkan telinga namun tetap nyaring
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1800, now);
+
+                const sirenVol = Math.max(0.001, 0.45 * masterVolume);
+                sirenGain.gain.setValueAtTime(sirenVol, now);
+
+                sirenOscillator.connect(filter);
+                filter.connect(sirenGain);
+                sirenGain.connect(audioCtx.destination);
+
+                sirenOscillator.start(now);
+
+                // Efek modulasi frekuensi naik-turun khas sirene (600Hz <-> 1250Hz)
+                let rising = true;
+                const sweepSiren = () => {
+                    if (!isSirenPlaying || !sirenOscillator) return;
+                    const t = audioCtx.currentTime;
+                    if (rising) {
+                        sirenOscillator.frequency.linearRampToValueAtTime(1250, t + 0.65);
+                    } else {
+                        sirenOscillator.frequency.linearRampToValueAtTime(600, t + 0.65);
+                    }
+                    rising = !rising;
+                };
+
+                sweepSiren();
+                sirenLfoInterval = setInterval(sweepSiren, 680);
+
+            } catch (e) {
+                console.error("Audio siren error:", e);
+            }
+        }
+
+        /**
+         * Menghentikan suara sirene
+         */
+        function stopSirenSound() {
+            isSirenPlaying = false;
+            if (sirenLfoInterval) {
+                clearInterval(sirenLfoInterval);
+                sirenLfoInterval = null;
+            }
+            if (sirenOscillator) {
+                try {
+                    sirenOscillator.stop();
+                    sirenOscillator.disconnect();
+                } catch (e) {}
+                sirenOscillator = null;
+            }
+            if (sirenGain) {
+                try {
+                    sirenGain.disconnect();
+                } catch (e) {}
+                sirenGain = null;
+            }
+            document.getElementById('timeDisplay').classList.remove('alarm-active', 'warning-active');
+            document.getElementById('mainArea').classList.remove('screen-alarm-glow');
+            document.getElementById('stopSirenBtn').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 3. LOGIKA TAMPILAN & FORMAT WAKTU
+        // ==========================================
+        const timeDisplay = document.getElementById('timeDisplay');
+        const startPauseBtn = document.getElementById('startPauseBtn');
+        const statusText = document.getElementById('statusText');
+
+        function formatTime(totalSecs) {
+            const hrs = Math.floor(totalSecs / 3600);
+            const mins = Math.floor((totalSecs % 3600) / 60);
+            const secs = totalSecs % 60;
+
+            const pad = (num) => String(num).padStart(2, '0');
+
+            // Jika >= 1 jam tampilkan HH:MM:SS, jika < 1 jam tampilkan MM:SS
+            if (hrs > 0) {
+                return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+            }
+            return `${pad(mins)}:${pad(secs)}`;
+        }
+
+        function triggerDigitTickAnim() {
+            timeDisplay.classList.remove('digit-tick-anim');
+            void timeDisplay.offsetWidth; // Reflow agar animasi ulang dengan mulus
+            timeDisplay.classList.add('digit-tick-anim');
+        }
+
+        function updateDisplay(animateTick = false) {
+            const formatted = formatTime(remainingSeconds);
+            timeDisplay.textContent = formatted;
+            document.title = `${formatted} - Countdown - Knzaaax`;
+
+            if (animateTick) {
+                triggerDigitTickAnim();
+            }
+
+            // Efek kedip merah saat hitungan berjalan di 5 detik terakhir (1 - 5 detik)
+            if (isRunning && remainingSeconds > 0 && remainingSeconds <= 5) {
+                timeDisplay.classList.add('warning-active');
+                timeDisplay.classList.remove('text-white');
+            } else if (!isSirenPlaying) {
+                timeDisplay.classList.remove('warning-active');
+                timeDisplay.classList.add('text-white');
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-3');
+            }, 2500);
+        }
+
+        // ==========================================
+        // 4. KONTROL TIMER (START, PAUSE, RESET, FINISH)
+        // ==========================================
+        function startTimer() {
+            if (isRunning) return;
+            stopSirenSound();
+
+            if (remainingSeconds <= 0) {
+                if (initialSeconds > 0) {
+                    remainingSeconds = initialSeconds;
+                } else {
+                    openModal();
+                    showToast('Atur waktu terlebih dahulu!');
+                    return;
+                }
+            }
+
+            initAudioContext();
+            isRunning = true;
+            startPauseBtn.textContent = 'Pause';
+            startPauseBtn.classList.remove('bg-[#ff9500]', 'hover:bg-[#e68600]', 'text-black');
+            startPauseBtn.classList.add('bg-amber-600', 'hover:bg-amber-700', 'text-white');
+            statusText.textContent = 'Menghitung mundur... (Klik, klik)';
+
+            // Bunyikan klik pertama saat tombol Start ditekan
+            playClickSound();
+            updateDisplay(true);
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    updateDisplay(true);
+
+                    if (remainingSeconds > 0) {
+                        // Bunyi klik, klik setiap detik selama hitungan berjalan
+                        playClickSound();
+                    } else {
+                        // Waktu mencapai 00:00 -> Timer habis!
+                        handleTimerComplete();
+                    }
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timeDisplay.classList.remove('warning-active');
+            timeDisplay.classList.add('text-white');
+            startPauseBtn.textContent = 'Start';
+            startPauseBtn.classList.remove('bg-amber-600', 'hover:bg-amber-700', 'text-white');
+            startPauseBtn.classList.add('bg-[#ff9500]', 'hover:bg-[#e68600]', 'text-black');
+            statusText.textContent = 'Timer dijeda';
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            stopSirenSound();
+            remainingSeconds = initialSeconds;
+            updateDisplay();
+            statusText.textContent = 'Siap menghitung mundur';
+        }
+
+        function handleTimerComplete() {
+            pauseTimer();
+            remainingSeconds = 0;
+            updateDisplay(true);
+            statusText.textContent = 'WAKTU HABIS! Sirene berbunyi!';
+            timeDisplay.classList.remove('warning-active', 'text-white');
+            timeDisplay.classList.add('alarm-active');
+            document.getElementById('mainArea').classList.add('screen-alarm-glow');
+            document.getElementById('stopSirenBtn').classList.remove('hidden');
+
+            // Bunyikan suara sirene setelah timer habis
+            startSirenSound();
+        }
+
+        // ==========================================
+        // 5. EVENT LISTENERS UI & MODAL
+        // ==========================================
+        startPauseBtn.addEventListener('click', () => {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', resetTimer);
+        document.getElementById('stopSirenBtn').addEventListener('click', () => {
+            stopSirenSound();
+            statusText.textContent = 'Sirene dimatikan';
+        });
+
+        // Toggle Suara Global di Header
+        function updateVolume(val) {
+            const clamped = Math.max(0, Math.min(100, parseInt(val) || 0));
+            masterVolume = clamped / 100;
+
+            document.getElementById('volumeSlider').value = clamped;
+            document.getElementById('volumeValue').textContent = `${clamped}%`;
+            document.getElementById('modalVolumeSlider').value = clamped;
+            document.getElementById('modalVolumeValue').textContent = `${clamped}%`;
+
+            // Update volume sirene secara real-time jika sedang berbunyi
+            if (isSirenPlaying && sirenGain && audioCtx) {
+                sirenGain.gain.setValueAtTime(Math.max(0.001, 0.45 * masterVolume), audioCtx.currentTime);
+            }
+
+            const onIcon = document.getElementById('soundOnIcon');
+            const offIcon = document.getElementById('soundOffIcon');
+            if (clamped === 0) {
+                soundEnabled = false;
+                onIcon.classList.add('hidden');
+                offIcon.classList.remove('hidden');
+            } else {
+                soundEnabled = true;
+                onIcon.classList.remove('hidden');
+                offIcon.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('volumeSlider').addEventListener('input', (e) => {
+            updateVolume(e.target.value);
+        });
+
+        document.getElementById('modalVolumeSlider').addEventListener('input', (e) => {
+            updateVolume(e.target.value);
+        });
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            const onIcon = document.getElementById('soundOnIcon');
+            const offIcon = document.getElementById('soundOffIcon');
+            if (soundEnabled) {
+                if (masterVolume === 0) updateVolume(80);
+                onIcon.classList.remove('hidden');
+                offIcon.classList.add('hidden');
+                showToast('Suara diaktifkan');
+            } else {
+                onIcon.classList.add('hidden');
+                offIcon.classList.remove('hidden');
+                stopSirenSound();
+                showToast('Suara dibisukan');
+            }
+        });
+
+        // Kontrol Zoom In / Zoom Out Angka Digital
+        function applyFontSize() {
+            const isFs = document.body.classList.contains('is-fullscreen');
+            const mult = isFs ? 1.3 : 1.0;
+            const baseMin = 4.8 * fontScale * mult;
+            const baseVw = 20 * fontScale * mult;
+            const baseMax = 13 * fontScale * mult;
+            timeDisplay.style.fontSize = `clamp(${baseMin}rem, ${baseVw}vw, ${baseMax}rem)`;
+        }
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+            if (fontScale < 1.4) {
+                fontScale += 0.1;
+                applyFontSize();
+            }
+        });
+
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+            if (fontScale > 0.6) {
+                fontScale -= 0.1;
+                applyFontSize();
+            }
+        });
+
+        // Fullscreen Toggle (Mendukung Native Fullscreen + Fallback Full-Viewport)
+        function updateFullscreenUI(active) {
+            const fsEnterIcon = document.getElementById('fsEnterIcon');
+            const fsExitIcon = document.getElementById('fsExitIcon');
+            const fsActionText = document.getElementById('fullscreenActionText');
+
+            if (active) {
+                document.body.classList.add('is-fullscreen');
+                fsEnterIcon.classList.add('hidden');
+                fsExitIcon.classList.remove('hidden');
+                fsActionText.textContent = 'Exit Fullscreen';
+            } else {
+                document.body.classList.remove('is-fullscreen');
+                fsEnterIcon.classList.remove('hidden');
+                fsExitIcon.classList.add('hidden');
+                fsActionText.textContent = 'Fullscreen';
+            }
+            applyFontSize();
+        }
+
+        function toggleFullscreenMode() {
+            const isCurrentlyFs = document.body.classList.contains('is-fullscreen') || !!document.fullscreenElement;
+
+            if (!isCurrentlyFs) {
+                updateFullscreenUI(true);
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {
+                        // Tetap berjalan mulus dengan mode full-viewport CSS
+                    });
+                }
+                showToast('Mode Fullscreen aktif (Tekan ESC untuk keluar)');
+            } else {
+                updateFullscreenUI(false);
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        }
+
+        document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreenMode);
+        document.getElementById('fullscreenActionBtn').addEventListener('click', toggleFullscreenMode);
+
+        // Sinkronisasi saat user menekan ESC untuk keluar dari native fullscreen
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                updateFullscreenUI(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.body.classList.contains('is-fullscreen')) {
+                updateFullscreenUI(false);
+            }
+        });
+
+        // Share / Copy URL
+        document.getElementById('shareBtn').addEventListener('click', () => {
+            const dummy = document.createElement('input');
+            document.body.appendChild(dummy);
+            dummy.value = window.location.href;
+            dummy.select();
+            document.execCommand('copy');
+            document.body.removeChild(dummy);
+            showToast('Link timer disalin ke clipboard!');
+        });
+
+        // Modal Set Timer (Animasi Smooth Fade & Scale)
+        const modal = document.getElementById('setTimerModal');
+        const openModal = () => {
+            const hrs = Math.floor(initialSeconds / 3600);
+            const mins = Math.floor((initialSeconds % 3600) / 60);
+            const secs = initialSeconds % 60;
+
+            document.getElementById('inputHours').value = hrs;
+            document.getElementById('inputMinutes').value = mins;
+            document.getElementById('inputSeconds').value = secs;
+            modal.classList.remove('modal-hidden');
+            modal.classList.add('modal-visible');
+        };
+
+        const closeModal = () => {
+            modal.classList.remove('modal-visible');
+            modal.classList.add('modal-hidden');
+        };
+
+        document.getElementById('openSetModalBtn').addEventListener('click', openModal);
+        document.getElementById('menuBtn').addEventListener('click', openModal);
+        document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+        document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+
+        // Toggle Collapse Header dengan Panah Bawah (Animasi Slide Smooth)
+        let headerCollapsed = false;
+        document.getElementById('toggleHeaderChevronBtn').addEventListener('click', () => {
+            headerCollapsed = !headerCollapsed;
+            const mainRow = document.getElementById('headerMainRow');
+            const chevron = document.getElementById('headerChevronIcon');
+            if (headerCollapsed) {
+                mainRow.classList.add('header-collapsed');
+                chevron.classList.add('rotate-180');
+            } else {
+                mainRow.classList.remove('header-collapsed');
+                chevron.classList.remove('rotate-180');
+            }
+        });
+
+        // Simpan dan Mulai dari Modal
+        document.getElementById('saveStartBtn').addEventListener('click', () => {
+            const h = Math.max(0, parseInt(document.getElementById('inputHours').value) || 0);
+            const m = Math.max(0, parseInt(document.getElementById('inputMinutes').value) || 0);
+            const s = Math.max(0, parseInt(document.getElementById('inputSeconds').value) || 0);
+
+            tickSoundEnabled = document.getElementById('tickSoundCheckbox').checked;
+            sirenSoundEnabled = document.getElementById('sirenSoundCheckbox').checked;
+
+            const titleVal = document.getElementById('inputTitle').value.trim();
+            const titleEl = document.getElementById('timerTitleDisplay');
+            if (titleVal) {
+                titleEl.textContent = titleVal;
+                titleEl.classList.remove('hidden');
+            } else {
+                titleEl.classList.add('hidden');
+            }
+
+            const total = (h * 3600) + (m * 60) + s;
+            if (total <= 0) {
+                showToast('Masukkan waktu lebih dari 0 detik!');
+                return;
+            }
+
+            pauseTimer();
+            stopSirenSound();
+            initialSeconds = total;
+            remainingSeconds = total;
+            updateDisplay();
+            closeModal();
+            startTimer();
+        });
+
+        // Tombol Tes Suara di dalam Modal
+        document.getElementById('testAudioBtn').addEventListener('click', () => {
+            initAudioContext();
+            playClickSound();
+            setTimeout(() => playClickSound(), 350);
+            setTimeout(() => {
+                startSirenSound();
+                setTimeout(() => stopSirenSound(), 1400);
+            }, 750);
+        });
+
+        // Tombol Test Siren di bagian atas layar
+        let testSirenTimeout = null;
+        document.getElementById('topTestSirenBtn').addEventListener('click', () => {
+            initAudioContext();
+            if (isSirenPlaying) {
+                clearTimeout(testSirenTimeout);
+                stopSirenSound();
+                showToast('Tes sirene dihentikan');
+                return;
+            }
+            if (!soundEnabled || masterVolume === 0) {
+                updateVolume(80);
+            }
+            const prevSirenEnabled = sirenSoundEnabled;
+            sirenSoundEnabled = true;
+            startSirenSound();
+            showToast('Mengetes suara sirene...');
+            testSirenTimeout = setTimeout(() => {
+                stopSirenSound();
+                sirenSoundEnabled = prevSirenEnabled;
+            }, 1800);
+        });
+
+        // Inisialisasi awal
+        updateDisplay();
+    </script>
+</body>
+</html>
