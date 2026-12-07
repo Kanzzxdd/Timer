@@ -2,1343 +2,1695 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Gesture Reaction Studio — Efek Kamera Gestur Tangan</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Hand Reaction Camera FX</title>
   <style>
+    :root {
+      --bg-dark: #09090f;
+      --panel-bg: rgba(18, 18, 28, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f5f6fa;
+      --text-muted: #a4a8bc;
+      --accent: #ff2e93;
+      --accent-2: #7c3aed;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
       -webkit-tap-highlight-color: transparent;
     }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at top, #161626 0%, var(--bg-dark) 65%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #090b10;
-      color: #f8fafc;
-      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+
+    /* ===== STAGE RESPONSIVE ===== */
+    /* Komputer / Tablet: Mode 16:9 Landscape */
+    .stage-container {
+      position: relative;
+      width: min(94vw, calc(90dvh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: #050509;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
     }
-    ::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.6);
+
+    /* Mobile: Layar Penuh */
+    @media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
+      .stage-container {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+      }
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(100, 116, 139, 0.5);
-      border-radius: 9999px;
+
+    video#webcam {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
     }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+
+    canvas#outputCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #06060b;
+    }
+
+    /* ===== FLOATING HUD BUTTONS ===== */
+    .hud-top-left {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 20;
+    }
+
+    .hud-top-right {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 16, 26, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-btn:hover {
+      background: rgba(30, 32, 48, 0.85);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    /* ===== STATUS PILL (BAWAH) ===== */
+    .hud-bottom {
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: max-content;
+      max-width: 92%;
+    }
+
+    .reaction-badge {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(12, 13, 22, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      color: #fff;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .reaction-badge.active {
+      background: linear-gradient(135deg, rgba(255, 46, 147, 0.85), rgba(124, 58, 237, 0.85));
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 8px 25px rgba(255, 46, 147, 0.35);
+    }
+
+    .meta-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.48);
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    /* ===== STANDBY PLACEHOLDER SEBELUM KAMERA ON ===== */
+    .standby-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, #1b1830 0%, #090910 75%);
+      z-index: 10;
+    }
+
+    .standby-screen.hidden {
+      display: none;
+    }
+
+    .standby-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 32px rgba(255, 46, 147, 0.35);
+    }
+
+    .standby-screen h2 {
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    .standby-screen p {
+      font-size: 13px;
+      color: var(--text-muted);
+      max-width: 320px;
+    }
+
+    /* ===== LOADING OVERLAY ===== */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: rgba(8, 9, 15, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .loading-overlay.show {
+      display: flex;
+    }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 3.5px solid rgba(255, 255, 255, 0.15);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ===== MODALS (SETTINGS & INSTRUCTIONS) ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 5, 10, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-close.hidden {
+      display: none;
+    }
+
+    .modal-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .setting-group {
+      margin-bottom: 16px;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .option-grid.two-col {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .choice-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .choice-btn strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .choice-btn span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .choice-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 46, 147, 0.18);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+
+    .choice-btn.active span {
+      color: #ffd6eb;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
-    .gesture-pill {
-      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+
+    .toggle-info strong {
+      display: block;
+      font-size: 13.5px;
+      margin-bottom: 2px;
     }
-    .gesture-pill.active {
-      transform: translateY(-2px) scale(1.03);
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
-      border-color: rgba(56, 189, 248, 0.8);
-      background: rgba(30, 41, 59, 0.95);
+
+    .toggle-info span {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .switch {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(255, 46, 147, 0.35);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .error-box.show {
+      display: block;
+    }
+
+    /* ===== INSTRUCTIONS LIST ===== */
+    .gesture-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .gesture-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .gesture-emoji {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .gesture-text strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .gesture-text span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .tips-box {
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(124, 58, 237, 0.15);
+      border: 1px solid rgba(124, 58, 237, 0.35);
+      font-size: 12px;
+      color: #e9d5ff;
+      line-height: 1.45;
+      margin-bottom: 10px;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between bg-gradient-to-b from-slate-950 via-[#0b0f19] to-slate-950 text-slate-100 select-none">
+<body>
 
-  <!-- Header Bar -->
-  <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 z-20">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
-        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+  <main class="stage-container" id="stageContainer">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="outputCanvas"></canvas>
+
+    <!-- Tampilan awal sebelum kamera aktif -->
+    <div class="standby-screen" id="standbyScreen">
+      <div class="standby-icon">✨</div>
+      <h2>Kamera Belum Aktif</h2>
+      <p>Atur resolusi & mode performa terlebih dahulu agar berjalan lancar tanpa lag.</p>
+    </div>
+
+    <!-- Pojok Kiri Atas: Tombol Instructions -->
+    <div class="hud-top-left">
+      <button type="button" class="hud-btn" id="openInstructionsBtn" aria-label="Instructions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M12 16v-4"></path>
+          <path d="M12 8h.01"></path>
         </svg>
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
-          Gesture Reaction Studio
-          <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Multi-Orang (4 Tangan)</span>
-        </h1>
-        <p class="text-[11px] sm:text-xs text-slate-400">Deteksi gestur tangan & segmentasi latar real-time</p>
-      </div>
-    </div>
-
-    <!-- Action Controls -->
-    <div class="flex items-center gap-1.5 sm:gap-2">
-      <button id="btnToggleLandmarks" title="Tampilkan / Sembunyikan Garis Rangka Tangan"
-        class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-medium glass-panel hover:bg-slate-800/80 text-emerald-400 border-emerald-500/30 flex items-center gap-1.5 transition">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Rangka Tangan</span>
-      </button>
-
-      <button id="btnToggleMask" title="Tampilkan / Sembunyikan Kotak Siluet"
-        class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-medium glass-panel hover:bg-slate-800/80 text-sky-300 border-sky-500/30 flex items-center gap-1.5 transition">
-        <span>Siluet</span>
-      </button>
-
-      <button id="btnToggleSound" title="Aktifkan / Matikan Efek Suara"
-        class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-medium glass-panel hover:bg-slate-800/80 text-slate-300 flex items-center gap-1.5 transition">
-        <span id="soundIcon">🔇</span>
-        <span class="hidden sm:inline" id="soundLabel">Suara Mati</span>
-      </button>
-
-      <button id="btnSwitchCamera" title="Ganti Kamera Depan / Belakang"
-        class="hidden px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-medium glass-panel hover:bg-slate-800/80 text-slate-200 transition">
-        🔄
+        <span>Instructions</span>
       </button>
     </div>
-  </header>
 
-  <!-- Main Stage Viewport -->
-  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-1 flex flex-col items-center justify-center">
-    <div id="stageContainer" class="relative w-full aspect-[4/3] sm:aspect-video max-h-[68vh] rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900/90 border border-slate-800/90 shadow-2xl shadow-black/70 flex items-center justify-center">
-      
-      <!-- Hidden raw video element -->
-      <video id="webcamVideo" class="hidden" autoplay playsinline muted></video>
+    <!-- Pojok Kanan Atas: Tombol Pengaturan -->
+    <div class="hud-top-right">
+      <button type="button" class="hud-btn" id="openSettingsBtn" aria-label="Pengaturan Kamera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Pengaturan</span>
+      </button>
+    </div>
 
-      <!-- Main Compositing Canvas -->
-      <canvas id="outputCanvas" class="w-full h-full object-cover block"></canvas>
+    <!-- Status Bawah -->
+    <div class="hud-bottom">
+      <div class="reaction-badge" id="reactionBadge">Tunjukkan gestur tangan ke kamera</div>
+      <div class="meta-pill" id="metaPill">Menunggu kamera...</div>
+    </div>
 
-      <!-- Top-Left Active Status & FPS Pill -->
-      <div class="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap items-center gap-2 z-10 pointer-events-none">
-        <div id="statusBadge" class="glass-panel px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 flex items-center gap-2">
-          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-          <span id="statusText">Menyiapkan Model AI...</span>
-        </div>
-
-        <div id="detectedGestureBadge" class="hidden glass-panel px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold text-white border-sky-400/50 shadow-lg flex items-center gap-2">
-          <span id="detectedEmoji">✨</span>
-          <span id="detectedLabel">Efek Aktif</span>
-        </div>
-      </div>
-
-      <!-- Bottom-Right Mini Segmentation Mask Window (Just like in the TikTok video!) -->
-      <div id="maskPipWrapper" class="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 w-28 h-20 sm:w-44 sm:h-28 rounded-xl overflow-hidden border-2 border-white/25 bg-black shadow-xl z-10 transition-opacity duration-300">
-        <canvas id="maskPipCanvas" class="w-full h-full object-cover block"></canvas>
-        <div class="absolute bottom-1 left-1.5 text-[9px] font-semibold uppercase tracking-wider text-white/70 bg-black/50 px-1.5 py-0.5 rounded">
-          Masker Orang
-        </div>
-      </div>
-
-      <!-- Start / Permission Overlay -->
-      <div id="startOverlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 via-indigo-500 to-pink-500 flex items-center justify-center mb-4 shadow-xl shadow-indigo-500/25">
-          <span class="text-3xl">🤟</span>
-        </div>
-        <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-2">Efek Kamera Gestur Tangan</h2>
-        <p class="text-xs sm:text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
-          Arahkan kamera ke 1 atau 2 orang. Lakukan gestur tangan untuk memunculkan efek <strong>Hujan</strong>, <strong>Hati 3D</strong>, <strong>Kembang Api</strong>, atau <strong>Lampu Laser</strong> di belakang tubuhmu!
-        </p>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          <button id="btnStartCamera" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-sky-500/30 transition transform active:scale-95 flex items-center gap-2">
-            <span>📷</span>
-            <span>Nyalakan Kamera</span>
-          </button>
-          <button id="btnDemoMode" class="px-5 py-3 rounded-2xl glass-panel hover:bg-slate-800 text-slate-200 font-medium text-sm transition transform active:scale-95">
-            Mode Simulasi Tanpa Kamera
-          </button>
-        </div>
-        <p id="errorMessage" class="hidden mt-4 text-xs text-rose-400 bg-rose-950/60 border border-rose-500/30 px-4 py-2 rounded-xl max-w-md"></p>
-      </div>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-size: 14px; font-weight: 600;">Menyiapkan kamera & AI...</div>
     </div>
   </main>
 
-  <!-- Bottom Gesture Guide & Manual Trigger Bar -->
-  <footer class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2 pb-4 z-20">
-    <div class="flex items-center justify-between mb-2 px-1">
-      <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">
-        Panduan Gestur (Atau Ketuk untuk Tes Efek)
-      </span>
-      <button id="btnClearEffect" class="text-[11px] sm:text-xs text-slate-400 hover:text-white underline underline-offset-2 transition">
-        Reset Efek
+  <!-- POPUP PENGATURAN (MUNCUL AWAL SEBELUM KAMERA ON) -->
+  <div class="modal-backdrop open" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ Pengaturan Kamera & Efek</div>
+        <button type="button" class="modal-close hidden" id="closeSettingsBtn" aria-label="Tutup">×</button>
+      </div>
+      <p class="modal-subtitle" id="settingsSubtitle">
+        Pilih resolusi output video dan mode performa sebelum mengaktifkan kamera agar perangkat tidak lag.
+      </p>
+
+      <div class="setting-group">
+        <span class="setting-label">Resolusi Output Kamera</span>
+        <div class="option-grid" id="resolutionOptions">
+          <button type="button" class="choice-btn" data-res="480">
+            <strong>480p</strong>
+            <span>Ringan / Anti-Lag</span>
+          </button>
+          <button type="button" class="choice-btn active" data-res="720">
+            <strong>720p</strong>
+            <span>HD Seimbang</span>
+          </button>
+          <button type="button" class="choice-btn" data-res="1080">
+            <strong>1080p</strong>
+            <span>Full HD Tajam</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Kamera</span>
+        <div class="option-grid two-col" id="facingOptions">
+          <button type="button" class="choice-btn active" data-facing="user">
+            <strong>Kamera Depan</strong>
+            <span>Mirror (Selfie)</span>
+          </button>
+          <button type="button" class="choice-btn" data-facing="environment">
+            <strong>Kamera Belakang</strong>
+            <span>Normal</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Kecepatan AI Deteksi Tangan</span>
+        <div class="option-grid two-col" id="aiSpeedOptions">
+          <button type="button" class="choice-btn" data-speed="light">
+            <strong>Mode Ringan</strong>
+            <span>Hemat CPU / Anti-Lag</span>
+          </button>
+          <button type="button" class="choice-btn active" data-speed="fast">
+            <strong>Responsif</strong>
+            <span>Deteksi Cepat</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <strong>Efek di Belakang Tubuh (AI Segmentasi)</strong>
+            <span>Kembang api & laser muncul di belakang badan (nonaktifkan jika HP terasa lag)</span>
+          </div>
+          <div class="switch">
+            <input type="checkbox" id="segmentationToggle" checked />
+            <span class="slider"></span>
+          </div>
+        </label>
+      </div>
+
+      <div class="error-box" id="errorBox"></div>
+
+      <button type="button" class="primary-btn" id="applySettingsBtn">
+        Aktifkan Kamera & Mulai
       </button>
     </div>
+  </div>
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-      <!-- Gesture 1: Rain -->
-      <button data-effect="rain" class="gesture-pill glass-panel p-2.5 sm:p-3 rounded-2xl text-left flex items-center gap-3 hover:bg-slate-800/70">
-        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-500/15 border border-blue-400/30 flex items-center justify-center text-xl sm:text-2xl shrink-0">
-          🌧️
-        </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold text-white truncate">Hujan Galau</div>
-          <div class="text-[10px] sm:text-xs text-slate-400 leading-tight mt-0.5">2 tangan di pipi / jempol ke bawah 👎</div>
-        </div>
-      </button>
+  <!-- POPUP INSTRUCTIONS (POJOK KIRI ATAS) -->
+  <div class="modal-backdrop" id="instructionsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">✨ Panduan Gestur Reaksi</div>
+        <button type="button" class="modal-close" id="closeInstructionsBtn" aria-label="Tutup">×</button>
+      </div>
+      <p class="modal-subtitle">
+        Arahkan kedua tangan ke kamera dan tahan sebentar gestur berikut untuk memunculkan efek reaksi:
+      </p>
 
-      <!-- Gesture 2: Hearts -->
-      <button data-effect="hearts" class="gesture-pill glass-panel p-2.5 sm:p-3 rounded-2xl text-left flex items-center gap-3 hover:bg-slate-800/70">
-        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-xl sm:text-2xl shrink-0">
-          🫶
+      <div class="gesture-list">
+        <div class="gesture-item">
+          <div class="gesture-emoji">👍👍</div>
+          <div class="gesture-text">
+            <strong>2 Jempol ke Atas → Kembang Api</strong>
+            <span>Angkat kedua jempol ke atas sambil mengepalkan jari lainnya untuk meledakkan kembang api warna-warni.</span>
+          </div>
         </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold text-white truncate">Hati Terbang</div>
-          <div class="text-[10px] sm:text-xs text-slate-400 leading-tight mt-0.5">Bentuk simbol love dengan 2 tangan ❤️</div>
-        </div>
-      </button>
 
-      <!-- Gesture 3: Fireworks -->
-      <button data-effect="fireworks" class="gesture-pill glass-panel p-2.5 sm:p-3 rounded-2xl text-left flex items-center gap-3 hover:bg-slate-800/70">
-        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-xl sm:text-2xl shrink-0">
-          🎆
+        <div class="gesture-item">
+          <div class="gesture-emoji">🫶</div>
+          <div class="gesture-text">
+            <strong>Tangan Bentuk Hati → Hati Merah</strong>
+            <span>Temukan ujung ibu jari di bawah dan jari telunjuk/tengah di atas membentuk hati untuk memunculkan hati melayang.</span>
+          </div>
         </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold text-white truncate">Kembang Api</div>
-          <div class="text-[10px] sm:text-xs text-slate-400 leading-tight mt-0.5">Acungkan jempol ke atas 👍</div>
-        </div>
-      </button>
 
-      <!-- Gesture 4: Lasers -->
-      <button data-effect="lasers" class="gesture-pill glass-panel p-2.5 sm:p-3 rounded-2xl text-left flex items-center gap-3 hover:bg-slate-800/70">
-        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/30 flex items-center justify-center text-xl sm:text-2xl shrink-0">
-          🤘
+        <div class="gesture-item">
+          <div class="gesture-emoji">🤘🤘</div>
+          <div class="gesture-text">
+            <strong>2 Tangan Metal / Rock → Lampu Laser</strong>
+            <span>Rentangkan jari telunjuk & kelingking di kedua tangan (jari tengah & manis ditekuk) untuk pesta lampu laser.</span>
+          </div>
         </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold text-white truncate">Laser Konser</div>
-          <div class="text-[10px] sm:text-xs text-slate-400 leading-tight mt-0.5">Pose jari metal / rock-on 🤘</div>
-        </div>
+      </div>
+
+      <div class="tips-box">
+        💡 <b>Tips Anti-Lag:</b> Jika video terasa patah-patah di HP, buka menu <b>Pengaturan</b> di pojok kanan atas, turunkan resolusi ke <b>480p</b>, pilih <b>Mode Ringan</b>, atau matikan <b>AI Segmentasi</b>.
+      </div>
+
+      <button type="button" class="primary-btn" id="closeInstructionsCta">
+        Mengerti
       </button>
     </div>
-  </footer>
+  </div>
 
-  <!-- Main Application Logic (MediaPipe Tasks Vision + Custom Particle & Segmentation Engine) -->
   <script type="module">
     import {
       FilesetResolver,
       HandLandmarker,
       ImageSegmenter
-    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
-    // =========================================================================
-    // 1. DOM ELEMENTS & APPLICATION STATE
-    // =========================================================================
-    const video = document.getElementById("webcamVideo");
+    // ===== DOM ELEMENTS =====
+    const stageContainer = document.getElementById("stageContainer");
+    const video = document.getElementById("webcam");
     const outputCanvas = document.getElementById("outputCanvas");
-    const outCtx = outputCanvas.getContext("2d", { willReadFrequently: false });
-
-    const maskPipCanvas = document.getElementById("maskPipCanvas");
-    const maskPipCtx = maskPipCanvas.getContext("2d");
-    const maskPipWrapper = document.getElementById("maskPipWrapper");
-
-    const startOverlay = document.getElementById("startOverlay");
-    const btnStartCamera = document.getElementById("btnStartCamera");
-    const btnDemoMode = document.getElementById("btnDemoMode");
-    const btnSwitchCamera = document.getElementById("btnSwitchCamera");
-    const btnToggleLandmarks = document.getElementById("btnToggleLandmarks");
-    const btnToggleMask = document.getElementById("btnToggleMask");
-    const btnToggleSound = document.getElementById("btnToggleSound");
-    const btnClearEffect = document.getElementById("btnClearEffect");
-
-    const statusDot = document.getElementById("statusDot");
-    const statusText = document.getElementById("statusText");
-    const detectedGestureBadge = document.getElementById("detectedGestureBadge");
-    const detectedEmoji = document.getElementById("detectedEmoji");
-    const detectedLabel = document.getElementById("detectedLabel");
-    const errorMessage = document.getElementById("errorMessage");
-    const gesturePills = document.querySelectorAll(".gesture-pill");
-
-    // Offscreen canvases for clean segmentation compositing
-    const videoBufferCanvas = document.createElement("canvas");
-    const videoBufferCtx = videoBufferCanvas.getContext("2d");
-
-    const personCutoutCanvas = document.createElement("canvas");
-    const personCutoutCtx = personCutoutCanvas.getContext("2d");
-
-    const rawMaskCanvas = document.createElement("canvas");
-    const rawMaskCtx = rawMaskCanvas.getContext("2d");
-
-    // App State
-    const state = {
-      handLandmarker: null,
-      imageSegmenter: null,
-      modelsReady: false,
-      cameraActive: false,
-      demoMode: false,
-      facingMode: "user",
-      showLandmarks: true,
-      showMaskPip: true,
-      soundEnabled: false,
-      activeEffect: null, // 'rain' | 'hearts' | 'fireworks' | 'lasers' | null
-      manualOverrideEffect: null,
-      effectHoldTimer: 0,
-      heartSpawnPoints: [],
-      latestHands: [],
-      hasSegmentationMask: false,
-      lastVideoTime: -1,
-      lightningAlpha: 0,
-      moodBlend: { rain: 0, hearts: 0, fireworks: 0, lasers: 0 }
-    };
-
-    // =========================================================================
-    // 2. PROCEDURAL WEB AUDIO SYNTHESIZER (NO EXTERNAL AUDIO URLS NEEDED)
-    // =========================================================================
-    class SoundFX {
-      constructor() {
-        this.ctx = null;
-        this.rainNode = null;
-        this.rainGain = null;
-        this.lastTriggerTime = {};
-      }
-
-      init() {
-        if (!this.ctx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          this.ctx = new AudioContext();
-        }
-        if (this.ctx.state === "suspended") {
-          this.ctx.resume();
-        }
-      }
-
-      updateRainAmbience(active, enabled) {
-        if (!enabled || !active) {
-          if (this.rainGain && this.ctx) {
-            this.rainGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
-          }
-          return;
-        }
-        this.init();
-        if (!this.rainNode) {
-          const bufferSize = this.ctx.sampleRate * 2;
-          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-          const output = noiseBuffer.getChannelData(0);
-          for (let i = 0; i < bufferSize; i++) {
-            output[i] = Math.random() * 2 - 1;
-          }
-          this.rainNode = this.ctx.createBufferSource();
-          this.rainNode.buffer = noiseBuffer;
-          this.rainNode.loop = true;
-
-          const filter = this.ctx.createBiquadFilter();
-          filter.type = "lowpass";
-          filter.frequency.value = 950;
-
-          this.rainGain = this.ctx.createGain();
-          this.rainGain.gain.value = 0;
-
-          this.rainNode.connect(filter);
-          filter.connect(this.rainGain);
-          this.rainGain.connect(this.ctx.destination);
-          this.rainNode.start();
-        }
-        this.rainGain.gain.setTargetAtTime(0.08, this.ctx.currentTime, 0.3);
-      }
-
-      playPop() {
-        if (!state.soundEnabled) return;
-        const now = performance.now();
-        if (now - (this.lastTriggerTime.pop || 0) < 220) return;
-        this.lastTriggerTime.pop = now;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(520, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(980, this.ctx.currentTime + 0.12);
-
-        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.15);
-      }
-
-      playFireworkBoom() {
-        if (!state.soundEnabled) return;
-        const now = performance.now();
-        if (now - (this.lastTriggerTime.boom || 0) < 350) return;
-        this.lastTriggerTime.boom = now;
-        this.init();
-
-        const bufferSize = Math.floor(this.ctx.sampleRate * 0.45);
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.12));
-        }
-        const noise = this.ctx.createBufferSource();
-        noise.buffer = buffer;
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(420, this.ctx.currentTime);
-        filter.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.4);
-
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.44);
-
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.ctx.destination);
-        noise.start();
-      }
-
-      playLaserZap() {
-        if (!state.soundEnabled) return;
-        const now = performance.now();
-        if (now - (this.lastTriggerTime.laser || 0) < 400) return;
-        this.lastTriggerTime.laser = now;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(880, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(160, this.ctx.currentTime + 0.18);
-
-        gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.19);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.2);
-      }
-    }
-
-    const sfx = new SoundFX();
-
-    // =========================================================================
-    // 3. VISUAL EFFECT PARTICLE SYSTEMS (RAIN, 3D HEARTS, FIREWORKS, LASERS)
-    // =========================================================================
-    const raindrops = [];
-    const hearts = [];
-    const fireworks = [];
-    const fireworkParticles = [];
-
-    function initRain(width, height) {
-      raindrops.length = 0;
-      const count = Math.min(340, Math.floor((width * height) / 2600));
-      for (let i = 0; i < count; i++) {
-        raindrops.push({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          len: 14 + Math.random() * 24,
-          speed: 14 + Math.random() * 14,
-          alpha: 0.25 + Math.random() * 0.5,
-          thickness: 1 + Math.random() * 1.3
-        });
-      }
-    }
-
-    function spawnHeart(x, y) {
-      const colors = [
-        { main: "#ff1e56", light: "#ff8fa3", dark: "#9d0208" },
-        { main: "#ff0a54", light: "#ff7096", dark: "#800f2f" },
-        { main: "#e63946", light: "#ffb3c1", dark: "#780000" }
-      ];
-      const palette = colors[Math.floor(Math.random() * colors.length)];
-      hearts.push({
-        x: x + (Math.random() - 0.5) * 44,
-        y: y + (Math.random() - 0.5) * 24,
-        vx: (Math.random() - 0.5) * 2.2,
-        vy: -(2.4 + Math.random() * 3.2),
-        size: 14 + Math.random() * 22,
-        targetSize: 22 + Math.random() * 26,
-        wobblePhase: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.04 + Math.random() * 0.04,
-        rotation: (Math.random() - 0.5) * 0.4,
-        alpha: 1,
-        palette
-      });
-      sfx.playPop();
-    }
-
-    function spawnFirework(width, height) {
-      const hues = [45, 330, 195, 280, 145, 18];
-      const hue = hues[Math.floor(Math.random() * hues.length)];
-      fireworks.push({
-        x: width * (0.15 + Math.random() * 0.7),
-        y: height * 0.95,
-        targetY: height * (0.14 + Math.random() * 0.34),
-        vy: -(11 + Math.random() * 5),
-        vx: (Math.random() - 0.5) * 2.5,
-        hue,
-        trail: []
-      });
-    }
-
-    function explodeFirework(fw) {
-      sfx.playFireworkBoom();
-      const count = 68;
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
-        const speed = 2.2 + Math.random() * 6.5;
-        fireworkParticles.push({
-          x: fw.x,
-          y: fw.y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          alpha: 1,
-          decay: 0.013 + Math.random() * 0.014,
-          hue: fw.hue + (Math.random() - 0.5) * 28,
-          size: 2 + Math.random() * 2.4
-        });
-      }
-    }
-
-    // Draw glossy 3D-shaded heart
-    function drawGlossyHeart(ctx, h) {
-      ctx.save();
-      ctx.translate(h.x, h.y);
-      ctx.rotate(h.rotation + Math.sin(h.wobblePhase) * 0.14);
-      ctx.globalAlpha = Math.max(0, h.alpha);
-
-      const s = h.size;
-      ctx.beginPath();
-      ctx.moveTo(0, s * 0.35);
-      ctx.bezierCurveTo(-s * 0.55, -s * 0.25, -s * 1.15, s * 0.35, 0, s * 1.15);
-      ctx.bezierCurveTo(s * 1.15, s * 0.35, s * 0.55, -s * 0.25, 0, s * 0.35);
-      ctx.closePath();
-
-      // 3D Radial Gradient
-      const grad = ctx.createRadialGradient(-s * 0.25, s * 0.35, s * 0.08, 0, s * 0.55, s * 1.1);
-      grad.addColorStop(0, h.palette.light);
-      grad.addColorStop(0.42, h.palette.main);
-      grad.addColorStop(1, h.palette.dark);
-
-      ctx.shadowColor = "rgba(255, 20, 80, 0.45)";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // Specular glossy highlight
-      ctx.shadowBlur = 0;
-      ctx.beginPath();
-      ctx.ellipse(-s * 0.32, s * 0.34, s * 0.16, s * 0.09, -0.5, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    // Render background effects (Fireworks & Lasers) BEFORE drawing segmented people
-    function renderBackgroundEffects(ctx, width, height, now) {
-      // 1. FIREWORKS
-      if (state.moodBlend.fireworks > 0.02) {
-        ctx.save();
-        ctx.fillStyle = `rgba(6, 10, 24, ${0.42 * state.moodBlend.fireworks})`;
-        ctx.fillRect(0, 0, width, height);
-
-        if (state.activeEffect === "fireworks" && Math.random() < 0.085) {
-          spawnFirework(width, height);
-        }
-
-        for (let i = fireworks.length - 1; i >= 0; i--) {
-          const fw = fireworks[i];
-          fw.trail.push({ x: fw.x, y: fw.y });
-          if (fw.trail.length > 8) fw.trail.shift();
-
-          fw.x += fw.vx;
-          fw.y += fw.vy;
-          fw.vy *= 0.985;
-
-          ctx.beginPath();
-          for (let t = 0; t < fw.trail.length; t++) {
-            const pt = fw.trail[t];
-            if (t === 0) ctx.moveTo(pt.x, pt.y);
-            else ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.strokeStyle = `hsla(${fw.hue}, 100%, 72%, 0.85)`;
-          ctx.lineWidth = 3;
-          ctx.stroke();
-
-          if (fw.y <= fw.targetY || fw.vy >= -1.5) {
-            explodeFirework(fw);
-            fireworks.splice(i, 1);
-          }
-        }
-
-        ctx.globalCompositeOperation = "lighter";
-        for (let i = fireworkParticles.length - 1; i >= 0; i--) {
-          const p = fireworkParticles[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += 0.09; // Gravity
-          p.vx *= 0.97;
-          p.alpha -= p.decay;
-
-          if (p.alpha <= 0) {
-            fireworkParticles.splice(i, 1);
-            continue;
-          }
-
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fillStyle = `hsla(${p.hue}, 100%, 65%, ${p.alpha})`;
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      // 2. CONCERT LASERS (🤘)
-      if (state.moodBlend.lasers > 0.02) {
-        sfx.playLaserZap();
-        ctx.save();
-        const intensity = state.moodBlend.lasers;
-        ctx.fillStyle = `rgba(10, 4, 24, ${0.52 * intensity})`;
-        ctx.fillRect(0, 0, width, height);
-
-        ctx.globalCompositeOperation = "screen";
-        const t = now * 0.0022;
-        const laserColors = [
-          "rgba(0, 255, 170, ",
-          "rgba(255, 0, 180, ",
-          "rgba(0, 210, 255, ",
-          "rgba(255, 220, 0, ",
-          "rgba(160, 70, 255, "
-        ];
-
-        // Two emitter origins behind the subjects (left & right shoulders)
-        const origins = [
-          { x: width * 0.35, y: height * 0.62 },
-          { x: width * 0.65, y: height * 0.62 },
-          { x: width * 0.5, y: height * 0.32 }
-        ];
-
-        origins.forEach((orig, oIdx) => {
-          const beamCount = 7;
-          for (let b = 0; b < beamCount; b++) {
-            const baseAngle = -Math.PI * 0.9 + (Math.PI * 0.8 * b) / (beamCount - 1);
-            const sweep = Math.sin(t * (1.3 + oIdx * 0.3) + b * 0.9 + oIdx) * 0.42;
-            const angle = baseAngle + sweep;
-            const length = Math.max(width, height) * 1.3;
-
-            const endX = orig.x + Math.cos(angle) * length;
-            const endY = orig.y + Math.sin(angle) * length;
-            const spread = 26 + Math.sin(t * 3 + b) * 10;
-
-            const perpX = -Math.sin(angle) * spread;
-            const perpY = Math.cos(angle) * spread;
-
-            const colorPrefix = laserColors[(b + oIdx) % laserColors.length];
-            const grad = ctx.createLinearGradient(orig.x, orig.y, endX, endY);
-            grad.addColorStop(0, `${colorPrefix}${0.75 * intensity})`);
-            grad.addColorStop(0.5, `${colorPrefix}${0.32 * intensity})`);
-            grad.addColorStop(1, `${colorPrefix}0)`);
-
-            ctx.beginPath();
-            ctx.moveTo(orig.x, orig.y);
-            ctx.lineTo(endX - perpX, endY - perpY);
-            ctx.lineTo(endX + perpX, endY + perpY);
-            ctx.closePath();
-            ctx.fillStyle = grad;
-            ctx.fill();
-
-            // Crisp bright core line
-            ctx.beginPath();
-            ctx.moveTo(orig.x, orig.y);
-            ctx.lineTo(endX, endY);
-            ctx.strokeStyle = `${colorPrefix}${0.65 * intensity})`;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-        });
-
-        // Glowing aura behind subjects
-        const centerGlow = ctx.createRadialGradient(
-          width * 0.5, height * 0.5, 10,
-          width * 0.5, height * 0.5, width * 0.55
-        );
-        centerGlow.addColorStop(0, `rgba(217, 70, 239, ${0.35 * intensity})`);
-        centerGlow.addColorStop(0.5, `rgba(56, 189, 248, ${0.2 * intensity})`);
-        centerGlow.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = centerGlow;
-        ctx.fillRect(0, 0, width, height);
-
-        ctx.restore();
-      }
-    }
-
-    // Render foreground effects (Rain & Floating Hearts) AFTER drawing segmented people
-    function renderForegroundEffects(ctx, width, height) {
-      // 1. RAIN & MELANCHOLIC MOOD (🌧️)
-      if (state.moodBlend.rain > 0.02) {
-        const intensity = state.moodBlend.rain;
-        ctx.save();
-        // Cinematic cool rainy tint
-        ctx.fillStyle = `rgba(14, 26, 46, ${0.36 * intensity})`;
-        ctx.fillRect(0, 0, width, height);
-
-        // Occasional subtle lightning flash
-        if (state.activeEffect === "rain" && Math.random() < 0.008) {
-          state.lightningAlpha = 0.45;
-        }
-        if (state.lightningAlpha > 0.01) {
-          ctx.fillStyle = `rgba(220, 238, 255, ${state.lightningAlpha})`;
-          ctx.fillRect(0, 0, width, height);
-          state.lightningAlpha *= 0.84;
-        }
-
-        if (raindrops.length === 0) initRain(width, height);
-
-        ctx.strokeStyle = `rgba(205, 228, 255, ${0.65 * intensity})`;
-        ctx.lineCap = "round";
-
-        for (let i = 0; i < raindrops.length; i++) {
-          const d = raindrops[i];
-          d.x -= d.speed * 0.16; // Slight wind slant
-          d.y += d.speed;
-
-          if (d.y > height) {
-            d.y = -d.len;
-            d.x = Math.random() * (width + 60);
-          }
-          if (d.x < -20) d.x = width + 10;
-
-          ctx.lineWidth = d.thickness;
-          ctx.beginPath();
-          ctx.moveTo(d.x, d.y);
-          ctx.lineTo(d.x - d.len * 0.16, d.y + d.len);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // 2. FLOATING 3D HEARTS (❤️)
-      if (state.moodBlend.hearts > 0.02 || hearts.length > 0) {
-        if (state.moodBlend.hearts > 0.02) {
-          ctx.save();
-          ctx.fillStyle = `rgba(255, 70, 120, ${0.14 * state.moodBlend.hearts})`;
-          ctx.fillRect(0, 0, width, height);
-          ctx.restore();
-        }
-
-        if (state.activeEffect === "hearts") {
-          const sources = state.heartSpawnPoints.length > 0
-            ? state.heartSpawnPoints
-            : [{ x: width * 0.5, y: height * 0.58 }];
-
-          sources.forEach((pt) => {
-            if (Math.random() < 0.38) {
-              spawnHeart(pt.x, pt.y);
-            }
-          });
-        }
-
-        for (let i = hearts.length - 1; i >= 0; i--) {
-          const h = hearts[i];
-          h.wobblePhase += h.wobbleSpeed;
-          h.x += h.vx + Math.sin(h.wobblePhase) * 1.4;
-          h.y += h.vy;
-          h.size += (h.targetSize - h.size) * 0.12;
-
-          if (h.y < height * 0.25) {
-            h.alpha -= 0.022;
-          }
-
-          if (h.alpha <= 0 || h.y < -60) {
-            hearts.splice(i, 1);
-            continue;
-          }
-
-          drawGlossyHeart(ctx, h);
-        }
-      }
-    }
-
-    // =========================================================================
-    // 4. HAND LANDMARK GEOMETRY & MULTI-HAND GESTURE RECOGNITION
-    // =========================================================================
-    const HAND_CONNECTIONS = [
-      [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
-      [0, 5], [5, 6], [6, 7], [7, 8],       // Index
-      [0, 9], [9, 10], [10, 11], [11, 12],  // Middle
-      [0, 13], [13, 14], [14, 15], [15, 16],// Ring
-      [0, 17], [17, 18], [18, 19], [19, 20],// Pinky
-      [5, 9], [9, 13], [13, 17]             // Palm
-    ];
-
-    function dist2D(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    }
-
-    function isFingerExtended(lm, tipIdx, pipIdx) {
-      const wrist = lm[0];
-      return dist2D(wrist, lm[tipIdx]) > dist2D(wrist, lm[pipIdx]) * 1.15;
-    }
-
-    function isFingerCurled(lm, tipIdx, pipIdx) {
-      const wrist = lm[0];
-      return dist2D(wrist, lm[tipIdx]) < dist2D(wrist, lm[pipIdx]) * 1.08;
-    }
-
-    function classifyGestures(hands) {
-      if (!hands || hands.length === 0) {
-        return { effect: null, heartCenters: [] };
-      }
-
-      const heartCenters = [];
-
-      // Check 2-hand combinations first (Heart 🫶 & Crying/Rain near face 🌧️)
-      for (let i = 0; i < hands.length; i++) {
-        for (let j = i + 1; j < hands.length; j++) {
-          const h1 = hands[i];
-          const h2 = hands[j];
-
-          // A. Two-Hand Heart Gesture (Index tips close + Thumb tips close)
-          const indexDist = dist2D(h1[8], h2[8]);
-          const thumbDist = dist2D(h1[4], h2[4]);
-          const handsSpan = Math.max(dist2D(h1[0], h1[9]), dist2D(h2[0], h2[9]));
-
-          if (
-            indexDist < handsSpan * 0.95 &&
-            thumbDist < handsSpan * 0.95 &&
-            h1[8].y < h1[4].y + 0.05 &&
-            h2[8].y < h2[4].y + 0.05
-          ) {
-            heartCenters.push({
-              x: (h1[8].x + h2[8].x + h1[4].x + h2[4].x) * 0.25,
-              y: (h1[8].y + h2[8].y + h1[4].y + h2[4].y) * 0.25
-            });
-          }
-
-          // B. Two hands held near face/cheeks with fingers pointing down (like in video 0:01)
-          const wristDistX = Math.abs(h1[0].x - h2[0].x);
-          const avgY = (h1[9].y + h2[9].y) * 0.5;
-          const h1Down = h1[8].y > h1[5].y && h1[12].y > h1[9].y;
-          const h2Down = h2[8].y > h2[5].y && h2[12].y > h2[9].y;
-          if (wristDistX < 0.42 && avgY < 0.72 && h1Down && h2Down) {
-            return { effect: "rain", heartCenters: [] };
-          }
-        }
-      }
-
-      if (heartCenters.length > 0) {
-        return { effect: "hearts", heartCenters };
-      }
-
-      // Single-hand gestures (can be triggered by either person!)
-      for (const lm of hands) {
-        const indexExt = isFingerExtended(lm, 8, 6);
-        const middleExt = isFingerExtended(lm, 12, 10);
-        const ringExt = isFingerExtended(lm, 16, 14);
-        const pinkyExt = isFingerExtended(lm, 20, 18);
-
-        const indexCurled = isFingerCurled(lm, 8, 6);
-        const middleCurled = isFingerCurled(lm, 12, 10);
-        const ringCurled = isFingerCurled(lm, 16, 14);
-        const pinkyCurled = isFingerCurled(lm, 20, 18);
-
-        // C. Rock-On / Metal Horns (🤘 -> Lasers)
-        if (indexExt && pinkyExt && middleCurled && ringCurled) {
-          return { effect: "lasers", heartCenters: [] };
-        }
-
-        // D. Thumbs Up (👍 -> Fireworks) & Thumbs Down (👎 -> Rain)
-        if (indexCurled && middleCurled && ringCurled && pinkyCurled) {
-          const thumbTip = lm[4];
-          const thumbBase = lm[2];
-          const indexMcp = lm[5];
-
-          if (thumbTip.y < thumbBase.y - 0.04 && thumbTip.y < indexMcp.y - 0.03) {
-            return { effect: "fireworks", heartCenters: [] };
-          }
-          if (thumbTip.y > thumbBase.y + 0.04 && thumbTip.y > indexMcp.y + 0.03) {
-            return { effect: "rain", heartCenters: [] };
-          }
-        }
-      }
-
-      return { effect: null, heartCenters: [] };
-    }
-
-    function drawHandLandmarks(ctx, hands, width, height) {
-      if (!state.showLandmarks || !hands || hands.length === 0) return;
-
-      ctx.save();
-      for (const lm of hands) {
-        // Draw green skeleton lines (mirrored X to match selfie camera)
-        ctx.strokeStyle = "#22c55e";
-        ctx.lineWidth = 2.4;
-        ctx.shadowColor = "rgba(34, 197, 94, 0.7)";
-        ctx.shadowBlur = 6;
-
-        for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
-          const p1 = lm[startIdx];
-          const p2 = lm[endIdx];
-          ctx.beginPath();
-          ctx.moveTo((1 - p1.x) * width, p1.y * height);
-          ctx.lineTo((1 - p2.x) * width, p2.y * height);
-          ctx.stroke();
-        }
-
-        // Draw joint dots
-        ctx.shadowBlur = 0;
-        for (let i = 0; i < lm.length; i++) {
-          const pt = lm[i];
-          const px = (1 - pt.x) * width;
-          const py = pt.y * height;
-
-          ctx.beginPath();
-          ctx.arc(px, py, i % 4 === 0 && i > 0 ? 4.2 : 2.8, 0, Math.PI * 2);
-          ctx.fillStyle = i % 4 === 0 && i > 0 ? "#fde047" : "#4ade80";
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-
-    // =========================================================================
-    // 5. MEDIAPIPE INITIALIZATION (HAND LANDMARKER + SELFIE SEGMENTER)
-    // =========================================================================
-    async function initMediaPipeModels() {
-      try {
-        updateStatus("Memuat AI Vision...", "amber", true);
-        const vision = await FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-        );
-
-        // Load Hand Landmarker (supports 4 hands for 2 people!)
-        state.handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-            delegate: "GPU"
-          },
-          runningMode: "VIDEO",
-          numHands: 4,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.55
-        });
-
-        // Load Selfie Segmenter (separates foreground people from background)
-        state.imageSegmenter = await ImageSegmenter.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite",
-            delegate: "GPU"
-          },
-          runningMode: "VIDEO",
-          outputCategoryMask: false,
-          outputConfidenceMasks: true
-        });
-
-        state.modelsReady = true;
-        updateStatus("AI Siap — Nyalakan Kamera", "emerald", false);
-      } catch (err) {
-        console.error("Gagal memuat model AI:", err);
-        updateStatus("Mode Efek Manual Siap", "amber", false);
-        showError("Model AI kamera tidak dapat dimuat di browser ini, namun Anda tetap bisa menggunakan Mode Simulasi & tombol efek di bawah.");
-      }
-    }
-
-    // =========================================================================
-    // 6. CAMERA & DEMO MODE SETUP
-    // =========================================================================
-    async function startCamera() {
-      hideError();
-      try {
-        if (video.srcObject) {
-          video.srcObject.getTracks().forEach((t) => t.stop());
-        }
-
-        const constraints = {
-          audio: false,
-          video: {
-            facingMode: state.facingMode,
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          }
-        };
-
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        video.srcObject = stream;
-        await video.play();
-
-        state.cameraActive = true;
-        state.demoMode = false;
-        startOverlay.classList.add("hidden");
-        btnSwitchCamera.classList.remove("hidden");
-
-        updateStatus(
-          state.modelsReady ? "Kamera Aktif (4 Tangan)" : "Memuat Model AI...",
-          "emerald",
-          !state.modelsReady
-        );
-      } catch (err) {
-        console.error("Camera error:", err);
-        showError("Izin kamera ditolak atau kamera tidak ditemukan. Silakan izinkan akses kamera atau klik 'Mode Simulasi Tanpa Kamera'.");
-      }
-    }
-
-    function startDemoMode() {
-      hideError();
-      state.demoMode = true;
-      state.cameraActive = false;
-      startOverlay.classList.add("hidden");
-      updateStatus("Mode Simulasi Interaktif", "sky", false);
-
-      // Trigger hearts automatically as welcome preview
-      triggerManualEffect("hearts");
-    }
-
-    // =========================================================================
-    // 7. MAIN REAL-TIME RENDER & COMPOSITING LOOP
-    // =========================================================================
+    const ctx = outputCanvas.getContext("2d", { alpha: false });
+
+    const standbyScreen = document.getElementById("standbyScreen");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const loadingText = document.getElementById("loadingText");
+    const reactionBadge = document.getElementById("reactionBadge");
+    const metaPill = document.getElementById("metaPill");
+
+    // Modals & Controls
+    const settingsModal = document.getElementById("settingsModal");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const settingsSubtitle = document.getElementById("settingsSubtitle");
+    const applySettingsBtn = document.getElementById("applySettingsBtn");
+    const errorBox = document.getElementById("errorBox");
+
+    const instructionsModal = document.getElementById("instructionsModal");
+    const openInstructionsBtn = document.getElementById("openInstructionsBtn");
+    const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+    const closeInstructionsCta = document.getElementById("closeInstructionsCta");
+    const openSettingsBtn = document.getElementById("openSettingsBtn");
+    const segmentationToggle = document.getElementById("segmentationToggle");
+
+    // Offscreen canvases untuk person segmentation
+    const personCanvas = document.createElement("canvas");
+    const personCtx = personCanvas.getContext("2d");
+    const maskCanvas = document.createElement("canvas");
+    const maskCtx = maskCanvas.getContext("2d");
     let maskImageData = null;
 
-    function processSegmentationMask(result, width, height) {
-      if (!result || !result.confidenceMasks || result.confidenceMasks.length === 0) {
-        return;
-      }
+    // ===== STATE PENGATURAN =====
+    const isSmallMobile = window.innerWidth < 768;
+    const settings = {
+      resolution: isSmallMobile ? 480 : 720,
+      facingMode: "user",
+      aiSpeed: isSmallMobile ? "light" : "fast",
+      segmentation: true
+    };
+    let draftSettings = { ...settings };
 
-      const mask = result.confidenceMasks[0];
-      const mWidth = mask.width;
-      const mHeight = mask.height;
-      const floatData = mask.getAsFloat32Array();
-
-      if (rawMaskCanvas.width !== mWidth || rawMaskCanvas.height !== mHeight) {
-        rawMaskCanvas.width = mWidth;
-        rawMaskCanvas.height = mHeight;
-        maskImageData = rawMaskCtx.createImageData(mWidth, mHeight);
-      }
-
-      const data = maskImageData.data;
-      const len = floatData.length;
-
-      // Convert float confidence [0..1] into smooth alpha mask
-      for (let i = 0; i < len; i++) {
-        // Soft threshold around 0.45 for clean hair/shoulder edges
-        const conf = floatData[i];
-        const alpha = conf <= 0.32 ? 0 : conf >= 0.68 ? 255 : ((conf - 0.32) / 0.36) * 255;
-        const idx = i * 4;
-        data[idx] = 255;
-        data[idx + 1] = 255;
-        data[idx + 2] = 255;
-        data[idx + 3] = alpha;
-      }
-
-      rawMaskCtx.putImageData(maskImageData, 0, 0);
-      state.hasSegmentationMask = true;
-
-      // Draw mini Black & White Silhouette PiP in bottom-right corner (mirrored)
-      if (state.showMaskPip) {
-        if (maskPipCanvas.width !== 240 || maskPipCanvas.height !== 150) {
-          maskPipCanvas.width = 240;
-          maskPipCanvas.height = 150;
-        }
-        maskPipCtx.save();
-        maskPipCtx.fillStyle = "#000000";
-        maskPipCtx.fillRect(0, 0, 240, 150);
-        maskPipCtx.translate(240, 0);
-        maskPipCtx.scale(-1, 1);
-        maskPipCtx.drawImage(rawMaskCanvas, 0, 0, 240, 150);
-        maskPipCtx.restore();
-      }
-
-      result.close();
-    }
-
-    function renderSimulatedStudio(ctx, width, height, now) {
-      // Stylish dark studio backdrop for Demo Mode without camera
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-      bgGrad.addColorStop(0, "#0f172a");
-      bgGrad.addColorStop(1, "#020617");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Render behind-person effects (Fireworks & Lasers)
-      renderBackgroundEffects(ctx, width, height, now);
-
-      // Draw two stylized silhouettes representing 2 friends in front of the camera
-      const drawPersonSilhouette = (cx, cy, scale) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(scale, scale);
-        ctx.fillStyle = "#1e293b";
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
-        ctx.lineWidth = 3;
-
-        // Shoulders & Torso
-        ctx.beginPath();
-        ctx.moveTo(-95, 160);
-        ctx.quadraticCurveTo(-90, 45, -35, 35);
-        ctx.lineTo(35, 35);
-        ctx.quadraticCurveTo(90, 45, 95, 160);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Head
-        ctx.beginPath();
-        ctx.arc(0, -25, 44, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      const scale = Math.min(width, height) / 480;
-      drawPersonSilhouette(width * 0.36, height * 0.72, scale);
-      drawPersonSilhouette(width * 0.64, height * 0.72, scale);
-
-      // Also update mini mask PiP in demo mode
-      if (state.showMaskPip) {
-        maskPipCanvas.width = 240;
-        maskPipCanvas.height = 150;
-        maskPipCtx.fillStyle = "#000";
-        maskPipCtx.fillRect(0, 0, 240, 150);
-        maskPipCtx.fillStyle = "#fff";
-        [0.36, 0.64].forEach((rx) => {
-          maskPipCtx.beginPath();
-          maskPipCtx.arc(240 * rx, 85, 16, 0, Math.PI * 2);
-          maskPipCtx.ellipse(240 * rx, 138, 34, 38, 0, Math.PI, 0);
-          maskPipCtx.fill();
-        });
-      }
-
-      // Render foreground effects (Rain & Hearts)
-      renderForegroundEffects(ctx, width, height);
-    }
-
-    function mainLoop() {
-      const now = performance.now();
-
-      // Ensure responsive canvas resolution matching display container
-      const rect = outputCanvas.getBoundingClientRect();
-      const targetW = Math.max(320, Math.floor(rect.width * Math.min(window.devicePixelRatio || 1, 1.5)));
-      const targetH = Math.max(240, Math.floor(rect.height * Math.min(window.devicePixelRatio || 1, 1.5)));
-
-      if (outputCanvas.width !== targetW || outputCanvas.height !== targetH) {
-        outputCanvas.width = targetW;
-        outputCanvas.height = targetH;
-        videoBufferCanvas.width = targetW;
-        videoBufferCanvas.height = targetH;
-        personCutoutCanvas.width = targetW;
-        personCutoutCanvas.height = targetH;
-        initRain(targetW, targetH);
-      }
-
-      // Smoothly interpolate mood blend weights
-      ["rain", "hearts", "fireworks", "lasers"].forEach((key) => {
-        const target = state.activeEffect === key ? 1 : 0;
-        state.moodBlend[key] += (target - state.moodBlend[key]) * 0.12;
+    // Sync UI awal sesuai default device
+    function syncSettingsUI(target) {
+      document.querySelectorAll("#resolutionOptions .choice-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.res) === target.resolution);
       });
-
-      sfx.updateRainAmbience(state.activeEffect === "rain", state.soundEnabled);
-
-      if (state.demoMode) {
-        renderSimulatedStudio(outCtx, targetW, targetH, now);
-      } else if (state.cameraActive && video.readyState >= 2) {
-        // 1. Run MediaPipe AI inference when a new video frame arrives
-        if (video.currentTime !== state.lastVideoTime) {
-          state.lastVideoTime = video.currentTime;
-
-          if (state.modelsReady && state.handLandmarker) {
-            const handRes = state.handLandmarker.detectForVideo(video, now);
-            state.latestHands = handRes.landmarks || [];
-
-            const { effect, heartCenters } = classifyGestures(state.latestHands);
-
-            if (effect) {
-              state.activeEffect = effect;
-              state.manualOverrideEffect = null;
-              state.effectHoldTimer = 22; // Keep alive briefly between frames
-              state.heartSpawnPoints = heartCenters.map((pt) => ({
-                x: (1 - pt.x) * targetW,
-                y: pt.y * targetH
-              }));
-            } else if (!state.manualOverrideEffect) {
-              if (state.effectHoldTimer > 0) {
-                state.effectHoldTimer--;
-              } else {
-                state.activeEffect = null;
-                state.heartSpawnPoints = [];
-              }
-            }
-          }
-
-          if (state.modelsReady && state.imageSegmenter) {
-            state.imageSegmenter.segmentForVideo(video, now, (segResult) => {
-              processSegmentationMask(segResult, targetW, targetH);
-            });
-          }
-        }
-
-        // 2. Draw mirrored webcam frame onto offscreen videoBufferCanvas (cover fit)
-        const vRatio = video.videoWidth / video.videoHeight;
-        const cRatio = targetW / targetH;
-        let drawW = targetW;
-        let drawH = targetH;
-        let offsetX = 0;
-        let offsetY = 0;
-
-        if (vRatio > cRatio) {
-          drawW = targetH * vRatio;
-          offsetX = (targetW - drawW) * 0.5;
-        } else {
-          drawH = targetW / vRatio;
-          offsetY = (targetH - drawH) * 0.5;
-        }
-
-        videoBufferCtx.save();
-        if (state.facingMode === "user") {
-          videoBufferCtx.translate(targetW, 0);
-          videoBufferCtx.scale(-1, 1);
-        }
-        videoBufferCtx.drawImage(video, offsetX, offsetY, drawW, drawH);
-        videoBufferCtx.restore();
-
-        // 3. Composite Final Output Layers:
-        // Layer A: Full camera frame background
-        outCtx.clearRect(0, 0, targetW, targetH);
-        outCtx.drawImage(videoBufferCanvas, 0, 0);
-
-        // Layer B: Behind-person effects (Fireworks & Lasers)
-        renderBackgroundEffects(outCtx, targetW, targetH, now);
-
-        // Layer C: Foreground segmented people cutout (so Fireworks & Lasers stay BEHIND people!)
-        if (
-          state.hasSegmentationMask &&
-          (state.moodBlend.fireworks > 0.02 || state.moodBlend.lasers > 0.02)
-        ) {
-          personCutoutCtx.save();
-          personCutoutCtx.clearRect(0, 0, targetW, targetH);
-          if (state.facingMode === "user") {
-            personCutoutCtx.translate(targetW, 0);
-            personCutoutCtx.scale(-1, 1);
-          }
-          personCutoutCtx.drawImage(rawMaskCanvas, offsetX, offsetY, drawW, drawH);
-          personCutoutCtx.restore();
-
-          personCutoutCtx.save();
-          personCutoutCtx.globalCompositeOperation = "source-in";
-          personCutoutCtx.drawImage(videoBufferCanvas, 0, 0);
-          personCutoutCtx.restore();
-
-          outCtx.drawImage(personCutoutCanvas, 0, 0);
-        }
-
-        // Layer D: Foreground effects (Rain & Floating Hearts)
-        renderForegroundEffects(outCtx, targetW, targetH);
-
-        // Layer E: Green Hand Skeleton Landmarks
-        drawHandLandmarks(outCtx, state.latestHands, targetW, targetH);
-      }
-
-      updateUIState();
-      requestAnimationFrame(mainLoop);
+      document.querySelectorAll("#facingOptions .choice-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.facing === target.facingMode);
+      });
+      document.querySelectorAll("#aiSpeedOptions .choice-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.speed === target.aiSpeed);
+      });
+      segmentationToggle.checked = target.segmentation;
     }
+    syncSettingsUI(draftSettings);
 
-    // =========================================================================
-    // 8. UI UPDATES & EVENT LISTENERS
-    // =========================================================================
-    const EFFECT_META = {
-      rain: { emoji: "🌧️", label: "Efek Hujan Galau" },
-      hearts: { emoji: "❤️", label: "Efek Hati Terbang" },
-      fireworks: { emoji: "🎆", label: "Efek Kembang Api" },
-      lasers: { emoji: "🤘", label: "Efek Laser Konser" }
+    // ===== RUNTIME STATE =====
+    let mediaStream = null;
+    let cameraStarted = false;
+    let isRunning = false;
+    let rafId = null;
+
+    let visionFileset = null;
+    let handLandmarker = null;
+    let imageSegmenter = null;
+    let personMaskIndex = 0;
+    let invertSegMask = false;
+
+    let lastVideoTime = -1;
+    let lastHandInferTime = 0;
+    let lastSegInferTime = 0;
+    let lastHandTs = 0;
+    let lastSegTs = 0;
+    let hasValidMask = false;
+
+    // FPS counter
+    let fpsFrames = 0;
+    let fpsTimer = performance.now();
+    let currentFps = 0;
+
+    // ===== GESTURE HOLD & EFFECT STATE =====
+    const holdCounters = {
+      two_thumbs_up: 0,
+      heart_hands: 0,
+      two_rock_on: 0
     };
 
-    let lastRenderedEffectUI = undefined;
+    const fxState = {
+      fireworksTimer: 0,
+      fireworksCooldown: 0,
+      heartsTimer: 0,
+      heartSpawnAccum: 0,
+      heartOriginX: 0.5, // in canvas [0..1]
+      heartOriginY: 0.55,
+      laserTimer: 0,
+      laserIntensity: 0,
+      laserPhase: 0,
+      activeLabel: ""
+    };
 
-    function updateUIState() {
-      if (lastRenderedEffectUI === state.activeEffect) return;
-      lastRenderedEffectUI = state.activeEffect;
+    // Particle pools
+    const fireworkBursts = [];
+    const sparks = [];
+    const floatingHearts = [];
 
-      if (state.activeEffect && EFFECT_META[state.activeEffect]) {
-        detectedGestureBadge.classList.remove("hidden");
-        detectedEmoji.textContent = EFFECT_META[state.activeEffect].emoji;
-        detectedLabel.textContent = EFFECT_META[state.activeEffect].label;
-      } else {
-        detectedGestureBadge.classList.add("hidden");
+    // ===== UI EVENT LISTENERS =====
+    document.querySelectorAll("#resolutionOptions .choice-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        draftSettings.resolution = Number(btn.dataset.res);
+        syncSettingsUI(draftSettings);
+      });
+    });
+
+    document.querySelectorAll("#facingOptions .choice-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        draftSettings.facingMode = btn.dataset.facing;
+        syncSettingsUI(draftSettings);
+      });
+    });
+
+    document.querySelectorAll("#aiSpeedOptions .choice-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        draftSettings.aiSpeed = btn.dataset.speed;
+        syncSettingsUI(draftSettings);
+      });
+    });
+
+    segmentationToggle.addEventListener("change", () => {
+      draftSettings.segmentation = segmentationToggle.checked;
+    });
+
+    openInstructionsBtn.addEventListener("click", () => {
+      instructionsModal.classList.add("open");
+    });
+
+    function closeInstructions() {
+      instructionsModal.classList.remove("open");
+    }
+    closeInstructionsBtn.addEventListener("click", closeInstructions);
+    closeInstructionsCta.addEventListener("click", closeInstructions);
+    instructionsModal.addEventListener("click", (e) => {
+      if (e.target === instructionsModal) closeInstructions();
+    });
+
+    openSettingsBtn.addEventListener("click", () => {
+      draftSettings = { ...settings };
+      syncSettingsUI(draftSettings);
+      errorBox.classList.remove("show");
+      if (cameraStarted) {
+        closeSettingsBtn.classList.remove("hidden");
+        settingsSubtitle.textContent = "Ubah resolusi output kamera atau mode performa kapan saja.";
+        applySettingsBtn.textContent = "Terapkan Pengaturan";
+      }
+      settingsModal.classList.add("open");
+    });
+
+    closeSettingsBtn.addEventListener("click", () => {
+      if (cameraStarted) settingsModal.classList.remove("open");
+    });
+
+    settingsModal.addEventListener("click", (e) => {
+      if (cameraStarted && e.target === settingsModal) {
+        settingsModal.classList.remove("open");
+      }
+    });
+
+    applySettingsBtn.addEventListener("click", async () => {
+      errorBox.classList.remove("show");
+      const needCameraRestart =
+        !cameraStarted ||
+        draftSettings.resolution !== settings.resolution ||
+        draftSettings.facingMode !== settings.facingMode;
+
+      const needSegLoad = draftSettings.segmentation && !imageSegmenter;
+
+      Object.assign(settings, draftSettings);
+
+      loadingOverlay.classList.add("show");
+      applySettingsBtn.disabled = true;
+
+      try {
+        if (!handLandmarker || needSegLoad) {
+          loadingText.textContent = "Memuat model AI deteksi tangan...";
+          await initMediaPipeModels(settings.segmentation);
+        }
+
+        if (needCameraRestart) {
+          loadingText.textContent = `Mengaktifkan kamera (${settings.resolution}p)...`;
+          await startCameraStream();
+        } else {
+          resizeOutputCanvases();
+        }
+
+        cameraStarted = true;
+        standbyScreen.classList.add("hidden");
+        settingsModal.classList.remove("open");
+
+        if (!isRunning) {
+          isRunning = true;
+          lastFrameTime = performance.now();
+          rafId = requestAnimationFrame(renderLoop);
+        }
+      } catch (err) {
+        console.error(err);
+        errorBox.textContent = formatCameraError(err);
+        errorBox.classList.add("show");
+      } finally {
+        loadingOverlay.classList.remove("show");
+        applySettingsBtn.disabled = false;
+      }
+    });
+
+    function formatCameraError(err) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return "Browser memblokir akses kamera karena halaman tidak dibuka melalui HTTPS atau localhost.";
+      }
+      if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+        return "Izin kamera ditolak. Silakan izinkan akses kamera di pengaturan browser Anda lalu coba lagi.";
+      }
+      if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+        return "Kamera tidak ditemukan pada perangkat ini.";
+      }
+      return `Gagal memulai kamera/AI: ${err.message || err}`;
+    }
+
+    // ===== MEDIAPIPE INITIALIZATION =====
+    async function createWithGpuFallback(createFn) {
+      try {
+        return await createFn("GPU");
+      } catch (e) {
+        console.warn("GPU delegate gagal, beralih ke CPU:", e);
+        return await createFn("CPU");
+      }
+    }
+
+    async function initMediaPipeModels(needSegmentation) {
+      if (!visionFileset) {
+        visionFileset = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
       }
 
-      gesturePills.forEach((pill) => {
-        if (pill.dataset.effect === state.activeEffect) {
-          pill.classList.add("active");
+      if (!handLandmarker) {
+        handLandmarker = await createWithGpuFallback((delegate) =>
+          HandLandmarker.createFromOptions(visionFileset, {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+              delegate
+            },
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.5,
+            minHandPresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          })
+        );
+      }
+
+      if (needSegmentation && !imageSegmenter) {
+        loadingText.textContent = "Memuat AI segmentasi latar belakang...";
+        try {
+          imageSegmenter = await createWithGpuFallback((delegate) =>
+            ImageSegmenter.createFromOptions(visionFileset, {
+              baseOptions: {
+                modelAssetPath:
+                  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite",
+                delegate
+              },
+              runningMode: "VIDEO",
+              outputCategoryMask: false,
+              outputConfidenceMasks: true
+            })
+          );
+
+          const labels = typeof imageSegmenter.getLabels === "function" ? imageSegmenter.getLabels() : [];
+          if (labels.length > 1) {
+            const foundIdx = labels.findIndex(l => /person|selfie|foreground/i.test(l));
+            personMaskIndex = foundIdx >= 0 ? foundIdx : 1;
+            invertSegMask = false;
+          } else if (labels.length === 1 && /background/i.test(labels[0])) {
+            personMaskIndex = 0;
+            invertSegMask = true;
+          } else {
+            personMaskIndex = 0;
+            invertSegMask = false;
+          }
+        } catch (segErr) {
+          console.warn("Segmentasi tidak didukung di perangkat ini, efek tetap jalan:", segErr);
+          imageSegmenter = null;
+          settings.segmentation = false;
+          draftSettings.segmentation = false;
+          segmentationToggle.checked = false;
+        }
+      }
+    }
+
+    // ===== CAMERA STREAM & CANVAS SIZING =====
+    const RES_MAP = {
+      480: { w: 854, h: 480 },
+      720: { w: 1280, h: 720 },
+      1080: { w: 1920, h: 1080 }
+    };
+
+    async function startCameraStream() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("getUserMedia tidak tersedia");
+      }
+
+      const preset = RES_MAP[settings.resolution] || RES_MAP[720];
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: settings.facingMode },
+          width: { ideal: preset.w },
+          height: { ideal: preset.h }
+        }
+      };
+
+      mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = mediaStream;
+      lastVideoTime = -1;
+      hasValidMask = false;
+
+      await new Promise((resolve) => {
+        if (video.readyState >= 1 && video.videoWidth > 0) {
+          resolve();
         } else {
-          pill.classList.remove("active");
+          video.onloadedmetadata = () => resolve();
         }
       });
+
+      await video.play();
+      resizeOutputCanvases();
     }
 
-    function triggerManualEffect(effectName) {
-      if (state.activeEffect === effectName && state.manualOverrideEffect === effectName) {
-        state.activeEffect = null;
-        state.manualOverrideEffect = null;
+    function resizeOutputCanvases() {
+      const rect = stageContainer.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const stageAspect = rect.width / rect.height;
+      const targetShortSide = settings.resolution; // 480, 720, or 1080
+
+      let cw, ch;
+      if (stageAspect >= 1) {
+        // Landscape (Desktop / Tablet 16:9 atau Mobile Landscape)
+        ch = targetShortSide;
+        cw = Math.round(ch * stageAspect);
+      } else {
+        // Portrait (Mobile Fullscreen)
+        cw = targetShortSide;
+        ch = Math.round(cw / stageAspect);
+      }
+
+      // Pastikan dimensi genap
+      cw = Math.max(2, cw + (cw % 2));
+      ch = Math.max(2, ch + (ch % 2));
+
+      if (outputCanvas.width !== cw || outputCanvas.height !== ch) {
+        outputCanvas.width = cw;
+        outputCanvas.height = ch;
+        personCanvas.width = cw;
+        personCanvas.height = ch;
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      if (cameraStarted) resizeOutputCanvases();
+    });
+
+    // ===== COVER TRANSFORM & KOORDINAT MAPPING =====
+    function getCoverCrop(vw, vh, cw, ch) {
+      const videoAspect = vw / vh;
+      const canvasAspect = cw / ch;
+      let sx, sy, sw, sh;
+      if (videoAspect > canvasAspect) {
+        sh = vh;
+        sw = vh * canvasAspect;
+        sx = (vw - sw) / 2;
+        sy = 0;
+      } else {
+        sw = vw;
+        sh = vw / canvasAspect;
+        sx = 0;
+        sy = (vh - sh) / 2;
+      }
+      return { sx, sy, sw, sh };
+    }
+
+    function mapLandmarkToCanvasNorm(lx, ly, vw, vh, cw, ch, mirrored) {
+      const { sx, sy, sw, sh } = getCoverCrop(vw, vh, cw, ch);
+      const vx = lx * vw;
+      const vy = ly * vh;
+      let nx = (vx - sx) / sw;
+      const ny = (vy - sy) / sh;
+      if (mirrored) nx = 1 - nx;
+      return { x: nx, y: ny };
+    }
+
+    // ===== GESTURE DETECTION LOGIC =====
+    function distPx(a, b, vw, vh) {
+      const dx = (a.x - b.x) * vw;
+      const dy = (a.y - b.y) * vh;
+      return Math.hypot(dx, dy);
+    }
+
+    function isFingerExtended(lm, mcp, pip, tip, vw, vh) {
+      const tipW = distPx(lm[tip], lm[0], vw, vh);
+      const pipW = distPx(lm[pip], lm[0], vw, vh);
+      const mcpW = distPx(lm[mcp], lm[0], vw, vh);
+      return tipW > pipW * 1.12 && tipW > mcpW * 1.3;
+    }
+
+    function isFingerCurled(lm, mcp, pip, tip, palm, vw, vh) {
+      const tipW = distPx(lm[tip], lm[0], vw, vh);
+      const pipW = distPx(lm[pip], lm[0], vw, vh);
+      const tipMcp = distPx(lm[tip], lm[mcp], vw, vh);
+      return tipW < pipW * 1.12 || tipMcp < palm * 0.72;
+    }
+
+    function isHandThumbsUp(lm, vw, vh) {
+      const palm = Math.max(distPx(lm[0], lm[9], vw, vh), 1);
+      // Ibu jari menunjuk ke atas (y makin kecil = makin atas)
+      const thumbUp = lm[4].y < lm[3].y && lm[3].y < lm[2].y;
+      const thumbAboveIndexMcp = (lm[5].y - lm[4].y) * vh > palm * 0.2;
+      const thumbExtended = distPx(lm[4], lm[2], vw, vh) > palm * 0.4;
+      if (!thumbUp || !thumbAboveIndexMcp || !thumbExtended) return false;
+
+      const idxExt = isFingerExtended(lm, 5, 6, 8, vw, vh);
+      const midExt = isFingerExtended(lm, 9, 10, 12, vw, vh);
+      const rngExt = isFingerExtended(lm, 13, 14, 16, vw, vh);
+      const pnkExt = isFingerExtended(lm, 17, 18, 20, vw, vh);
+      if (idxExt || midExt || rngExt || pnkExt) return false;
+
+      let curledCount = 0;
+      if (isFingerCurled(lm, 5, 6, 8, palm, vw, vh)) curledCount++;
+      if (isFingerCurled(lm, 9, 10, 12, palm, vw, vh)) curledCount++;
+      if (isFingerCurled(lm, 13, 14, 16, palm, vw, vh)) curledCount++;
+      if (isFingerCurled(lm, 17, 18, 20, palm, vw, vh)) curledCount++;
+
+      return curledCount >= 3;
+    }
+
+    function isHandRockOn(lm, vw, vh) {
+      const palm = Math.max(distPx(lm[0], lm[9], vw, vh), 1);
+      const idxExt = isFingerExtended(lm, 5, 6, 8, vw, vh);
+      const pnkExt = isFingerExtended(lm, 17, 18, 20, vw, vh);
+      const midCurl = isFingerCurled(lm, 9, 10, 12, palm, vw, vh);
+      const rngCurl = isFingerCurled(lm, 13, 14, 16, palm, vw, vh);
+      if (!idxExt || !pnkExt || !midCurl || !rngCurl) return false;
+
+      const idxMidSep = distPx(lm[8], lm[12], vw, vh) > palm * 0.35;
+      const pnkRngSep = distPx(lm[20], lm[16], vw, vh) > palm * 0.28;
+      return idxMidSep && pnkRngSep;
+    }
+
+    function detectHeartHands(lmA, lmB, vw, vh) {
+      const palmA = Math.max(distPx(lmA[0], lmA[9], vw, vh), 1);
+      const palmB = Math.max(distPx(lmB[0], lmB[9], vw, vh), 1);
+      const avgPalm = (palmA + palmB) * 0.5;
+
+      // Pergelangan tangan terpisah (bukan satu tangan terdeteksi ganda)
+      if (distPx(lmA[0], lmB[0], vw, vh) < avgPalm * 0.7) return null;
+
+      // Ujung ibu jari bertemu di bawah
+      const thumbClose = distPx(lmA[4], lmB[4], vw, vh) < avgPalm * 1.1;
+      // Ujung telunjuk atau jari tengah bertemu di atas membentuk lengkungan hati
+      const indexClose = distPx(lmA[8], lmB[8], vw, vh) < avgPalm * 1.1;
+      const middleClose = distPx(lmA[12], lmB[12], vw, vh) < avgPalm * 1.1;
+      if (!thumbClose || (!indexClose && !middleClose)) return null;
+
+      // Bagian atas jari harus lebih tinggi daripada bagian bawah ibu jari
+      const topY = indexClose
+        ? (lmA[8].y + lmB[8].y) * 0.5
+        : (lmA[12].y + lmB[12].y) * 0.5;
+      const botY = (lmA[4].y + lmB[4].y) * 0.5;
+      if ((botY - topY) * vh < avgPalm * 0.16) return null;
+
+      const topX = indexClose
+        ? (lmA[8].x + lmB[8].x) * 0.5
+        : (lmA[12].x + lmB[12].x) * 0.5;
+      const botX = (lmA[4].x + lmB[4].x) * 0.5;
+
+      return {
+        x: (topX + botX) * 0.5,
+        y: (topY + botY) * 0.5
+      };
+    }
+
+    function processGestures(landmarksList, vw, vh, cw, ch, mirrored) {
+      let detected = null;
+      let heartCenterRaw = null;
+
+      if (landmarksList && landmarksList.length === 2) {
+        const [a, b] = landmarksList;
+        const heart = detectHeartHands(a, b, vw, vh);
+        if (heart) {
+          detected = "heart_hands";
+          heartCenterRaw = heart;
+        } else if (isHandThumbsUp(a, vw, vh) && isHandThumbsUp(b, vw, vh)) {
+          detected = "two_thumbs_up";
+        } else if (isHandRockOn(a, vw, vh) && isHandRockOn(b, vw, vh)) {
+          detected = "two_rock_on";
+        }
+      }
+
+      // Debounce hold counter agar tidak berkedip
+      for (const key of Object.keys(holdCounters)) {
+        if (key === detected) {
+          holdCounters[key] = Math.min(holdCounters[key] + 1, 10);
+        } else {
+          holdCounters[key] = Math.max(holdCounters[key] - 1, 0);
+        }
+      }
+
+      if (holdCounters.two_thumbs_up >= 3 && fxState.fireworksCooldown <= 0) {
+        fxState.fireworksTimer = 3.8;
+        fxState.fireworksCooldown = 2.0;
+        spawnFireworkVolley(cw, ch);
+        fxState.activeLabel = "🎆 Kembang Api (2 Jempol)!";
+      }
+
+      if (holdCounters.heart_hands >= 2 && heartCenterRaw) {
+        const mapped = mapLandmarkToCanvasNorm(
+          heartCenterRaw.x,
+          heartCenterRaw.y,
+          vw, vh, cw, ch, mirrored
+        );
+        fxState.heartOriginX = mapped.x;
+        fxState.heartOriginY = mapped.y;
+        fxState.heartsTimer = 1.6;
+        fxState.activeLabel = "❤️ Hati Merah (Heart Hands)!";
+      }
+
+      if (holdCounters.two_rock_on >= 3) {
+        fxState.laserTimer = 2.8;
+        fxState.activeLabel = "⚡ Lampu Laser (2 Tangan Metal)!";
+      }
+    }
+
+    // ===== VISUAL EFFECTS: 1. FIREWORKS =====
+    const FW_PALETTES = [
+      ["#fff7d6", "#ffd166", "#ffffff"],
+      ["#ff3fa4", "#ff77e9", "#ffc8f0"],
+      ["#b8ff3b", "#f9ff66", "#ffffff"],
+      ["#4deeea", "#a78bfa", "#ffffff"]
+    ];
+
+    function spawnFireworkVolley(cw, ch) {
+      // Jadwalkan beberapa ledakan bertahap seperti di video
+      const delays = [0, 0.28, 0.62, 1.05, 1.45];
+      delays.forEach((delay, idx) => {
+        fireworkBursts.push({
+          delay,
+          x: cw * (0.22 + ((idx * 0.23 + Math.random() * 0.14) % 0.58)),
+          y: ch * (0.18 + Math.random() * 0.28),
+          palette: FW_PALETTES[idx % FW_PALETTES.length],
+          power: Math.min(cw, ch) * (0.28 + Math.random() * 0.14)
+        });
+      });
+    }
+
+    function explodeFirework(burst) {
+      const count = 88;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+        const speed = burst.power * (0.35 + Math.random() * 0.85);
+        const color = burst.palette[Math.floor(Math.random() * burst.palette.length)];
+        sparks.push({
+          x: burst.x,
+          y: burst.y,
+          px: burst.x,
+          py: burst.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1.0,
+          decay: 0.42 + Math.random() * 0.35,
+          size: 1.8 + Math.random() * 2.4,
+          color,
+          bokeh: Math.random() < 0.28
+        });
+      }
+    }
+
+    function updateAndDrawFireworks(dt, cw, ch) {
+      for (let i = fireworkBursts.length - 1; i >= 0; i--) {
+        fireworkBursts[i].delay -= dt;
+        if (fireworkBursts[i].delay <= 0) {
+          explodeFirework(fireworkBursts[i]);
+          fireworkBursts.splice(i, 1);
+        }
+      }
+
+      if (sparks.length === 0) return;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      const gravity = Math.min(cw, ch) * 0.22;
+      const drag = Math.pow(0.18, dt);
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.px = s.x;
+        s.py = s.y;
+        s.vx *= drag;
+        s.vy = s.vy * drag + gravity * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.life -= s.decay * dt;
+
+        if (s.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        const flicker = 0.72 + Math.random() * 0.28;
+        const alpha = Math.max(0, Math.min(1, s.life * flicker));
+
+        // Ekor cahaya
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.size;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+
+        // Titik bokeh berpendar
+        if (s.bokeh) {
+          ctx.globalAlpha = alpha * 0.35;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // ===== VISUAL EFFECTS: 2. FLOATING HEARTS =====
+    function spawnHeart(cw, ch) {
+      const baseScale = Math.min(cw, ch) * 0.048;
+      floatingHearts.push({
+        x: fxState.heartOriginX * cw + (Math.random() - 0.5) * baseScale * 1.4,
+        y: fxState.heartOriginY * ch + (Math.random() - 0.5) * baseScale * 0.8,
+        vx: (Math.random() - 0.5) * baseScale * 2.2,
+        vy: -baseScale * (2.6 + Math.random() * 2.2),
+        size: baseScale * (0.45 + Math.random() * 0.65),
+        targetSize: baseScale * (0.9 + Math.random() * 0.7),
+        rot: (Math.random() - 0.5) * 0.45,
+        rotSpeed: (Math.random() - 0.5) * 0.6,
+        swayPhase: Math.random() * Math.PI * 2,
+        life: 1.0,
+        decay: 0.38 + Math.random() * 0.2
+      });
+    }
+
+    function drawHeartShape(c, size) {
+      const s = size;
+      c.beginPath();
+      c.moveTo(0, s * 0.35);
+      c.bezierCurveTo(s * 0.55, -s * 0.15, s * 1.05, s * 0.45, 0, s * 1.15);
+      c.bezierCurveTo(-s * 1.05, s * 0.45, -s * 0.55, -s * 0.15, 0, s * 0.35);
+      c.closePath();
+    }
+
+    function updateAndDrawHearts(dt, cw, ch) {
+      if (fxState.heartsTimer > 0) {
+        fxState.heartSpawnAccum += dt;
+        while (fxState.heartSpawnAccum >= 0.095) {
+          fxState.heartSpawnAccum -= 0.095;
+          if (floatingHearts.length < 45) spawnHeart(cw, ch);
+        }
+      }
+
+      if (floatingHearts.length === 0) return;
+
+      ctx.save();
+      for (let i = floatingHearts.length - 1; i >= 0; i--) {
+        const h = floatingHearts[i];
+        h.swayPhase += dt * 3.5;
+        h.x += (h.vx + Math.sin(h.swayPhase) * 28) * dt;
+        h.y += h.vy * dt;
+        h.vy *= Math.pow(0.85, dt);
+        h.rot += h.rotSpeed * dt;
+        h.size += (h.targetSize - h.size) * Math.min(1, dt * 4);
+        h.life -= h.decay * dt;
+
+        if (h.life <= 0) {
+          floatingHearts.splice(i, 1);
+          continue;
+        }
+
+        const alpha = h.life < 0.25 ? h.life / 0.25 : 1;
+
+        ctx.save();
+        ctx.translate(h.x, h.y - h.size * 0.5);
+        ctx.rotate(h.rot);
+        ctx.globalAlpha = alpha * 0.94;
+
+        // Glow merah
+        ctx.shadowColor = "rgba(255, 30, 75, 0.7)";
+        ctx.shadowBlur = 16;
+
+        // Gradasi 3D merah hati
+        const grad = ctx.createRadialGradient(-h.size * 0.22, h.size * 0.2, h.size * 0.08, 0, h.size * 0.5, h.size * 1.1);
+        grad.addColorStop(0, "#ff758f");
+        grad.addColorStop(0.45, "#ff1e42");
+        grad.addColorStop(1, "#a80726");
+        ctx.fillStyle = grad;
+
+        drawHeartShape(ctx, h.size);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // ===== VISUAL EFFECTS: 3. PARTY LASERS =====
+    function updateAndDrawLasers(dt, cw, ch) {
+      if (fxState.laserTimer > 0) {
+        fxState.laserIntensity = Math.min(1, fxState.laserIntensity + dt * 3.5);
+      } else {
+        fxState.laserIntensity = Math.max(0, fxState.laserIntensity - dt * 1.8);
+      }
+
+      if (fxState.laserIntensity <= 0.01) return;
+
+      fxState.laserPhase += dt * 1.9;
+      const intensity = fxState.laserIntensity;
+
+      ctx.save();
+
+      // Nuansa gelap ungu panggung di latar belakang
+      ctx.globalAlpha = intensity * 0.52;
+      const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.72, 10, cw * 0.5, ch * 0.55, Math.max(cw, ch) * 0.75);
+      bgGrad.addColorStop(0, "#3b0764");
+      bgGrad.addColorStop(0.55, "#19062b");
+      bgGrad.addColorStop(1, "#05020a");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Sinar laser menyapu
+      ctx.globalCompositeOperation = "lighter";
+      const origins = [
+        { x: cw * 0.5, y: ch * 0.78 },
+        { x: cw * 0.34, y: ch * 0.85 },
+        { x: cw * 0.66, y: ch * 0.85 }
+      ];
+
+      const beamConfigs = [
+        { origin: 0, baseAng: -Math.PI / 2, amp: 0.75, speed: 1.2, color: "#ff2e93", w: 12 },
+        { origin: 0, baseAng: -Math.PI / 2, amp: 0.85, speed: -1.45, color: "#d946ef", w: 10 },
+        { origin: 1, baseAng: -Math.PI * 0.62, amp: 0.55, speed: 1.7, color: "#ff1e42", w: 14 },
+        { origin: 2, baseAng: -Math.PI * 0.38, amp: 0.55, speed: -1.7, color: "#ff1e42", w: 14 },
+        { origin: 1, baseAng: -Math.PI * 0.48, amp: 0.65, speed: -1.1, color: "#e879f9", w: 8 },
+        { origin: 2, baseAng: -Math.PI * 0.52, amp: 0.65, speed: 1.1, color: "#e879f9", w: 8 }
+      ];
+
+      const maxLen = Math.hypot(cw, ch) * 1.15;
+
+      for (let i = 0; i < beamConfigs.length; i++) {
+        const b = beamConfigs[i];
+        const orig = origins[b.origin];
+        const ang = b.baseAng + Math.sin(fxState.laserPhase * b.speed + i * 1.1) * b.amp;
+        const ex = orig.x + Math.cos(ang) * maxLen;
+        const ey = orig.y + Math.sin(ang) * maxLen;
+
+        // Glow luar
+        ctx.globalAlpha = intensity * 0.36;
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = b.w * 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(orig.x, orig.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Inti sinar terang
+        ctx.globalAlpha = intensity * 0.88;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(2, b.w * 0.38);
+        ctx.beginPath();
+        ctx.moveTo(orig.x, orig.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+
+      // Titik sumber cahaya di belakang badan
+      ctx.globalAlpha = intensity * 0.7;
+      const orb = ctx.createRadialGradient(cw * 0.5, ch * 0.74, 2, cw * 0.5, ch * 0.74, Math.min(cw, ch) * 0.32);
+      orb.addColorStop(0, "rgba(255, 190, 240, 0.95)");
+      orb.addColorStop(0.35, "rgba(255, 46, 147, 0.45)");
+      orb.addColorStop(1, "rgba(255, 46, 147, 0)");
+      ctx.fillStyle = orb;
+      ctx.beginPath();
+      ctx.arc(cw * 0.5, ch * 0.74, Math.min(cw, ch) * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // ===== UPDATE SEGMENTATION MASK =====
+    function updateMaskCanvas(mask) {
+      const mw = mask.width;
+      const mh = mask.height;
+      const floatData = mask.getAsFloat32Array();
+
+      if (maskCanvas.width !== mw || maskCanvas.height !== mh || !maskImageData) {
+        maskCanvas.width = mw;
+        maskCanvas.height = mh;
+        maskImageData = maskCtx.createImageData(mw, mh);
+        const data = maskImageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          data[i] = 255;
+          data[i + 1] = 255;
+          data[i + 2] = 255;
+          data[i + 3] = 0;
+        }
+      }
+
+      const pixels = maskImageData.data;
+      for (let i = 0; i < floatData.length; i++) {
+        let p = floatData[i];
+        if (invertSegMask) p = 1 - p;
+        let a = (p - 0.36) / 0.28;
+        if (a < 0) a = 0;
+        else if (a > 1) a = 1;
+        pixels[i * 4 + 3] = (a * 255) | 0;
+      }
+
+      maskCtx.putImageData(maskImageData, 0, 0);
+      hasValidMask = true;
+    }
+
+    function drawVideoCover(targetCtx, source, cw, ch, mirrored) {
+      const swSrc = source.videoWidth || source.width;
+      const shSrc = source.videoHeight || source.height;
+      const { sx, sy, sw, sh } = getCoverCrop(swSrc, shSrc, cw, ch);
+
+      targetCtx.save();
+      if (mirrored) {
+        targetCtx.translate(cw, 0);
+        targetCtx.scale(-1, 1);
+      }
+      targetCtx.drawImage(source, sx, sy, sw, sh, 0, 0, cw, ch);
+      targetCtx.restore();
+    }
+
+    // ===== MAIN RENDER & AI LOOP =====
+    let lastFrameTime = performance.now();
+
+    function renderLoop(now) {
+      if (!isRunning) return;
+      rafId = requestAnimationFrame(renderLoop);
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      // Update timer efek
+      if (fxState.fireworksTimer > 0) fxState.fireworksTimer = Math.max(0, fxState.fireworksTimer - dt);
+      if (fxState.fireworksCooldown > 0) fxState.fireworksCooldown = Math.max(0, fxState.fireworksCooldown - dt);
+      if (fxState.heartsTimer > 0) fxState.heartsTimer = Math.max(0, fxState.heartsTimer - dt);
+      if (fxState.laserTimer > 0) fxState.laserTimer = Math.max(0, fxState.laserTimer - dt);
+
+      const cw = outputCanvas.width;
+      const ch = outputCanvas.height;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+
+      if (video.readyState < 2 || vw === 0 || vh === 0 || cw === 0 || ch === 0) {
         return;
       }
-      state.activeEffect = effectName;
-      state.manualOverrideEffect = effectName;
-      state.heartSpawnPoints = [];
-      if (effectName === "fireworks") {
-        spawnFirework(outputCanvas.width || 800, outputCanvas.height || 500);
+
+      const mirrored = settings.facingMode === "user";
+      const hasBgEffect =
+        fxState.fireworksTimer > 0 ||
+        sparks.length > 0 ||
+        fxState.laserTimer > 0 ||
+        fxState.laserIntensity > 0.01;
+
+      // 1. Jalankan AI Deteksi Tangan (throttled sesuai mode kecepatan)
+      const handInterval = settings.aiSpeed === "light" ? 45 : 16;
+      if (handLandmarker && video.currentTime !== lastVideoTime && (now - lastHandInferTime) >= handInterval) {
+        lastHandInferTime = now;
+        lastVideoTime = video.currentTime;
+        const ts = Math.max(Math.round(now), lastHandTs + 1);
+        lastHandTs = ts;
+
+        try {
+          const handResult = handLandmarker.detectForVideo(video, ts);
+          processGestures(handResult.landmarks, vw, vh, cw, ch, mirrored);
+        } catch (err) {
+          console.warn("Hand inference error:", err);
+        }
+      }
+
+      // 2. Jalankan AI Segmentasi hanya saat efek belakang (Fireworks/Laser) aktif & toggle ON
+      const segInterval = settings.aiSpeed === "light" ? 48 : 28;
+      if (settings.segmentation && imageSegmenter && hasBgEffect && (now - lastSegInferTime) >= segInterval) {
+        lastSegInferTime = now;
+        const segTs = Math.max(Math.round(now), lastSegTs + 1);
+        lastSegTs = segTs;
+        try {
+          imageSegmenter.segmentForVideo(video, segTs, (result) => {
+            if (result.confidenceMasks && result.confidenceMasks.length > 0) {
+              const idx = Math.min(personMaskIndex, result.confidenceMasks.length - 1);
+              updateMaskCanvas(result.confidenceMasks[idx]);
+              for (const m of result.confidenceMasks) {
+                if (typeof m.close === "function") m.close();
+              }
+            }
+            if (typeof result.close === "function") result.close();
+          });
+        } catch (err) {
+          console.warn("Segmenter error:", err);
+        }
+      }
+
+      // 3. Gambar Frame Dasar Video Kamera
+      drawVideoCover(ctx, video, cw, ch, mirrored);
+
+      // 4. Gambar Efek Latar Belakang (Laser & Kembang Api)
+      updateAndDrawLasers(dt, cw, ch);
+      updateAndDrawFireworks(dt, cw, ch);
+
+      // 5. Jika AI Segmentasi aktif & efek belakang sedang jalan, timpa tubuh pengguna di depan efek!
+      if (settings.segmentation && imageSegmenter && hasBgEffect && hasValidMask) {
+        personCtx.clearRect(0, 0, cw, ch);
+        personCtx.globalCompositeOperation = "source-over";
+        drawVideoCover(personCtx, maskCanvas, cw, ch, mirrored);
+        personCtx.globalCompositeOperation = "source-in";
+        drawVideoCover(personCtx, video, cw, ch, mirrored);
+        personCtx.globalCompositeOperation = "source-over";
+
+        ctx.drawImage(personCanvas, 0, 0);
+      }
+
+      // 6. Gambar Efek Depan (Hati Merah melayang dari tangan)
+      updateAndDrawHearts(dt, cw, ch);
+
+      // 7. Update Status Pill & FPS
+      const anyEffectActive = hasBgEffect || fxState.heartsTimer > 0 || floatingHearts.length > 0;
+      if (anyEffectActive && fxState.activeLabel) {
+        reactionBadge.textContent = fxState.activeLabel;
+        reactionBadge.classList.add("active");
+      } else {
+        reactionBadge.textContent = "Tunjukkan gestur: 👍👍  |  🫶  |  🤘🤘";
+        reactionBadge.classList.remove("active");
+      }
+
+      fpsFrames++;
+      if (now - fpsTimer >= 600) {
+        currentFps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+        fpsFrames = 0;
+        fpsTimer = now;
+        const segTag = settings.segmentation ? "Segmentasi ON" : "Mode Ringan";
+        metaPill.textContent = `${cw}×${ch} • ${currentFps} FPS • ${segTag}`;
       }
     }
-
-    function updateStatus(text, color, pulse) {
-      statusText.textContent = text;
-      const colorMap = {
-        amber: "bg-amber-400",
-        emerald: "bg-emerald-400",
-        sky: "bg-sky-400"
-      };
-      statusDot.className = `w-2 h-2 rounded-full ${colorMap[color] || "bg-emerald-400"} ${pulse ? "animate-ping" : ""}`;
-    }
-
-    function showError(msg) {
-      errorMessage.textContent = msg;
-      errorMessage.classList.remove("hidden");
-    }
-
-    function hideError() {
-      errorMessage.classList.add("hidden");
-    }
-
-    // Button Bindings
-    btnStartCamera.addEventListener("click", startCamera);
-    btnDemoMode.addEventListener("click", startDemoMode);
-
-    btnSwitchCamera.addEventListener("click", () => {
-      state.facingMode = state.facingMode === "user" ? "environment" : "user";
-      startCamera();
-    });
-
-    btnToggleLandmarks.addEventListener("click", () => {
-      state.showLandmarks = !state.showLandmarks;
-      btnToggleLandmarks.classList.toggle("opacity-50", !state.showLandmarks);
-    });
-
-    btnToggleMask.addEventListener("click", () => {
-      state.showMaskPip = !state.showMaskPip;
-      maskPipWrapper.classList.toggle("opacity-0", !state.showMaskPip);
-      btnToggleMask.classList.toggle("opacity-50", !state.showMaskPip);
-    });
-
-    btnToggleSound.addEventListener("click", () => {
-      state.soundEnabled = !state.soundEnabled;
-      document.getElementById("soundIcon").textContent = state.soundEnabled ? "🔊" : "🔇";
-      document.getElementById("soundLabel").textContent = state.soundEnabled ? "Suara Aktif" : "Suara Mati";
-      if (state.soundEnabled) sfx.init();
-    });
-
-    btnClearEffect.addEventListener("click", () => {
-      state.activeEffect = null;
-      state.manualOverrideEffect = null;
-      state.effectHoldTimer = 0;
-    });
-
-    gesturePills.forEach((pill) => {
-      pill.addEventListener("click", () => {
-        triggerManualEffect(pill.dataset.effect);
-      });
-    });
-
-    // Boot AI models & animation loop on load
-    window.addEventListener("load", () => {
-      initMediaPipeModels();
-      requestAnimationFrame(mainLoop);
-    });
   </script>
 </body>
 </html>
