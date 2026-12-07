@@ -3,18 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Hand Reaction Camera FX</title>
+  <title>Hand & Face Reaction Camera FX</title>
   <style>
     :root {
       --bg-dark: #09090f;
-      --panel-bg: rgba(18, 18, 28, 0.88);
+      --panel-bg: rgba(18, 18, 28, 0.9);
       --panel-border: rgba(255, 255, 255, 0.14);
       --text-main: #f5f6fa;
       --text-muted: #a4a8bc;
       --accent: #ff2e93;
       --accent-2: #7c3aed;
-      --success: #22c55e;
-      --danger: #ef4444;
     }
 
     * {
@@ -272,7 +270,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 460px;
       max-height: 90dvh;
       overflow-y: auto;
       background: var(--panel-bg);
@@ -292,7 +290,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .modal-title {
@@ -324,12 +322,12 @@
     .modal-subtitle {
       font-size: 13px;
       color: var(--text-muted);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       line-height: 1.5;
     }
 
     .setting-group {
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .setting-label {
@@ -487,46 +485,55 @@
     }
 
     /* ===== INSTRUCTIONS LIST ===== */
+    .section-tag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #ff85c0;
+      margin: 10px 0 8px;
+    }
+
     .gesture-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .gesture-item {
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 12px;
+      padding: 10px 12px;
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .gesture-emoji {
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.08);
       display: grid;
       place-items: center;
-      font-size: 22px;
+      font-size: 21px;
       flex-shrink: 0;
       font-weight: 800;
     }
 
     .gesture-text strong {
       display: block;
-      font-size: 14px;
-      margin-bottom: 3px;
+      font-size: 13.5px;
+      margin-bottom: 2px;
     }
 
     .gesture-text span {
       display: block;
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-muted);
-      line-height: 1.4;
+      line-height: 1.38;
     }
 
     .tips-box {
@@ -579,7 +586,7 @@
 
     <!-- Status Bawah -->
     <div class="hud-bottom">
-      <div class="reaction-badge" id="reactionBadge">Tunjukkan gestur tangan ke kamera</div>
+      <div class="reaction-badge" id="reactionBadge">Tunjukkan gestur tangan atau ekspresi wajah</div>
       <div class="meta-pill" id="metaPill">Menunggu kamera...</div>
     </div>
 
@@ -634,7 +641,7 @@
       </div>
 
       <div class="setting-group">
-        <span class="setting-label">Kecepatan AI Deteksi Tangan</span>
+        <span class="setting-label">Kecepatan AI (Tangan & Wajah)</span>
         <div class="option-grid two-col" id="aiSpeedOptions">
           <button type="button" class="choice-btn" data-speed="light">
             <strong>Mode Ringan</strong>
@@ -651,10 +658,23 @@
         <label class="toggle-row">
           <div class="toggle-info">
             <strong>Efek di Belakang Tubuh (AI Segmentasi)</strong>
-            <span>Kembang api & laser muncul di belakang badan (nonaktifkan jika HP terasa lag)</span>
+            <span>Kembang api & laser muncul di belakang badan (matikan jika HP lag)</span>
           </div>
           <div class="switch">
             <input type="checkbox" id="segmentationToggle" checked />
+            <span class="slider"></span>
+          </div>
+        </label>
+      </div>
+
+      <div class="setting-group">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <strong>Deteksi Ekspresi Wajah (Emoji Floating)</strong>
+            <span>Munculkan emoji animasi dari ekspresi 😉 😄 😛 😏 🥱 😮 😠</span>
+          </div>
+          <div class="switch">
+            <input type="checkbox" id="faceToggle" checked />
             <span class="slider"></span>
           </div>
         </label>
@@ -672,19 +692,17 @@
   <div class="modal-backdrop" id="instructionsModal">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">✨ Panduan Gestur Reaksi</div>
+        <div class="modal-title">✨ Panduan Reaksi Tangan & Wajah</div>
         <button type="button" class="modal-close" id="closeInstructionsBtn" aria-label="Tutup">×</button>
       </div>
-      <p class="modal-subtitle">
-        Arahkan kedua tangan ke kamera dan lakukan salah satu gestur berikut untuk memunculkan efek reaksi:
-      </p>
 
+      <div class="section-tag">Reaksi Gestur Tangan</div>
       <div class="gesture-list">
         <div class="gesture-item">
           <div class="gesture-emoji">👍👍</div>
           <div class="gesture-text">
             <strong>2 Jempol ke Atas → Kembang Api</strong>
-            <span>Angkat kedua jempol ke atas sambil mengepalkan jari lainnya untuk meledakkan kembang api warna-warni.</span>
+            <span>Angkat kedua jempol ke atas sambil mengepalkan jari lainnya.</span>
           </div>
         </div>
 
@@ -692,7 +710,7 @@
           <div class="gesture-emoji">🫶</div>
           <div class="gesture-text">
             <strong>Tangan Bentuk Hati → Hati Merah</strong>
-            <span>Temukan ujung ibu jari di bawah dan jari telunjuk/tengah di atas membentuk hati untuk memunculkan hati melayang.</span>
+            <span>Temukan ujung ibu jari di bawah & telunjuk di atas membentuk hati.</span>
           </div>
         </div>
 
@@ -700,7 +718,7 @@
           <div class="gesture-emoji">🤘🤘</div>
           <div class="gesture-text">
             <strong>2 Tangan Metal / Rock → Lampu Laser</strong>
-            <span>Rentangkan jari telunjuk & kelingking di kedua tangan (jari tengah & manis ditekuk) untuk pesta lampu laser.</span>
+            <span>Rentangkan jari telunjuk & kelingking di kedua tangan.</span>
           </div>
         </div>
 
@@ -708,13 +726,66 @@
           <div class="gesture-emoji" style="font-size: 19px; color: #ffd166;">67</div>
           <div class="gesture-text">
             <strong>Gerakan Meme 67 Kid → Angka 67</strong>
-            <span>Buka kedua telapak tangan menghadap ke atas, lalu gerakkan naik-turun bergantian seperti menimbang (gerakan 6-7).</span>
+            <span>Buka kedua telapak tangan menghadap atas, lalu gerakkan naik-turun bergantian.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-tag">Reaksi Ekspresi Wajah (Emoji Animasi)</div>
+      <div class="gesture-list">
+        <div class="gesture-item">
+          <div class="gesture-emoji">😉</div>
+          <div class="gesture-text">
+            <strong>Kedip Sebelah (Wink)</strong>
+            <span>Tutup salah satu mata saja dan buka mata lainnya.</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">😄</div>
+          <div class="gesture-text">
+            <strong>Senyum Lebar</strong>
+            <span>Tersenyum lebar atau tertawa ke kamera.</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">😛</div>
+          <div class="gesture-text">
+            <strong>Julurkan Lidah</strong>
+            <span>Buka mulut dan julurkan lidah ke arah kamera.</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">😏</div>
+          <div class="gesture-text">
+            <strong>Senyum Miring (Smirk)</strong>
+            <span>Tarik salah satu sudut bibir ke atas (senyum miring).</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">🥱</div>
+          <div class="gesture-text">
+            <strong>Menguap (+ Tangan di Mulut)</strong>
+            <span>Menguap sambil mendekatkan/menutup mulut dengan tangan.</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">😲</div>
+          <div class="gesture-text">
+            <strong>Kaget (😮 / 😦 / 😯 / 😧 / 😲)</strong>
+            <span>Buka mulut dan naikkan alis / belalakkan mata.</span>
+          </div>
+        </div>
+        <div class="gesture-item">
+          <div class="gesture-emoji">😠</div>
+          <div class="gesture-text">
+            <strong>Marah</strong>
+            <span>Kerutkan kedua alis ke bawah dengan tatapan tajam.</span>
           </div>
         </div>
       </div>
 
       <div class="tips-box">
-        💡 <b>Tips Anti-Lag:</b> Jika video terasa patah-patah di HP, buka menu <b>Pengaturan</b> di pojok kanan atas, turunkan resolusi ke <b>480p</b>, pilih <b>Mode Ringan</b>, atau matikan <b>AI Segmentasi</b>.
+        💡 <b>Tips Anti-Lag:</b> Buka <b>Pengaturan</b> di pojok kanan atas untuk menurunkan resolusi ke <b>480p</b>, memilih <b>Mode Ringan</b>, atau mematikan <b>AI Segmentasi</b>.
       </div>
 
       <button type="button" class="primary-btn" id="closeInstructionsCta">
@@ -727,6 +798,7 @@
     import {
       FilesetResolver,
       HandLandmarker,
+      FaceLandmarker,
       ImageSegmenter
     } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
@@ -754,6 +826,7 @@
     const closeInstructionsCta = document.getElementById("closeInstructionsCta");
     const openSettingsBtn = document.getElementById("openSettingsBtn");
     const segmentationToggle = document.getElementById("segmentationToggle");
+    const faceToggle = document.getElementById("faceToggle");
 
     // Offscreen canvases untuk person segmentation
     const personCanvas = document.createElement("canvas");
@@ -762,13 +835,20 @@
     const maskCtx = maskCanvas.getContext("2d");
     let maskImageData = null;
 
+    // Micro canvas 3x3 untuk cek warna lidah di dalam mulut (super cepat)
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = 3;
+    sampleCanvas.height = 3;
+    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
     // ===== STATE PENGATURAN =====
     const isSmallMobile = window.innerWidth < 768;
     const settings = {
       resolution: isSmallMobile ? 480 : 720,
       facingMode: "user",
       aiSpeed: isSmallMobile ? "light" : "fast",
-      segmentation: true
+      segmentation: true,
+      faceReaction: true
     };
     let draftSettings = { ...settings };
 
@@ -783,6 +863,7 @@
         btn.classList.toggle("active", btn.dataset.speed === target.aiSpeed);
       });
       segmentationToggle.checked = target.segmentation;
+      faceToggle.checked = target.faceReaction;
     }
     syncSettingsUI(draftSettings);
 
@@ -794,35 +875,50 @@
 
     let visionFileset = null;
     let handLandmarker = null;
+    let faceLandmarker = null;
     let imageSegmenter = null;
     let personMaskIndex = 0;
     let invertSegMask = false;
 
-    let lastVideoTime = -1;
+    let lastHandVideoTime = -1;
+    let lastFaceVideoTime = -1;
     let lastHandInferTime = 0;
+    let lastFaceInferTime = 0;
     let lastSegInferTime = 0;
     let lastHandTs = 0;
+    let lastFaceTs = 0;
     let lastSegTs = 0;
     let hasValidMask = false;
+
+    let latestHandLandmarks = [];
 
     // FPS counter
     let fpsFrames = 0;
     let fpsTimer = performance.now();
     let currentFps = 0;
 
-    // ===== GESTURE HOLD & EFFECT STATE =====
+    // ===== GESTURE & EXPRESSION STATE =====
     const holdCounters = {
       two_thumbs_up: 0,
       heart_hands: 0,
       two_rock_on: 0
     };
 
-    // Tracker puncak-lembah seesaw Meme 67 Kid (bekerja walau tangan tidak simetris)
+    const faceHoldCounters = {
+      yawn: 0,
+      wink: 0,
+      angry: 0,
+      surprised: 0,
+      tongue: 0,
+      smirk: 0,
+      happy: 0
+    };
+
     const seesaw67 = {
       lastPoseTime: 0,
       anchor: 0,
       extreme: 0,
-      trend: 0,          // 0 = belum mulai, +1 = diff naik, -1 = diff turun
+      trend: 0,
       trendTime: 0,
       initialized: false,
       cooldownUntil: 0
@@ -843,13 +939,19 @@
       sixSevenPhase: 0,
       sixSevenPop: 0,
       sixSevenSpawnAccum: 0,
-      activeLabel: ""
+      faceOriginX: 0.5,
+      faceOriginY: 0.42,
+      faceLabelTimer: 0,
+      faceSpawnCooldown: 0,
+      activeHandLabel: "",
+      activeFaceLabel: ""
     };
 
     const fireworkBursts = [];
     const sparks = [];
     const floatingHearts = [];
     const sixSevenParticles = [];
+    const animatedEmojis = [];
 
     // ===== UI EVENT LISTENERS =====
     document.querySelectorAll("#resolutionOptions .choice-btn").forEach(btn => {
@@ -875,6 +977,10 @@
 
     segmentationToggle.addEventListener("change", () => {
       draftSettings.segmentation = segmentationToggle.checked;
+    });
+
+    faceToggle.addEventListener("change", () => {
+      draftSettings.faceReaction = faceToggle.checked;
     });
 
     openInstructionsBtn.addEventListener("click", () => {
@@ -920,6 +1026,7 @@
         draftSettings.facingMode !== settings.facingMode;
 
       const needSegLoad = draftSettings.segmentation && !imageSegmenter;
+      const needFaceLoad = draftSettings.faceReaction && !faceLandmarker;
 
       Object.assign(settings, draftSettings);
 
@@ -927,9 +1034,9 @@
       applySettingsBtn.disabled = true;
 
       try {
-        if (!handLandmarker || needSegLoad) {
-          loadingText.textContent = "Memuat model AI deteksi tangan...";
-          await initMediaPipeModels(settings.segmentation);
+        if (!handLandmarker || needSegLoad || needFaceLoad) {
+          loadingText.textContent = "Memuat model AI tangan & wajah...";
+          await initMediaPipeModels(settings.segmentation, settings.faceReaction);
         }
 
         if (needCameraRestart) {
@@ -981,7 +1088,7 @@
       }
     }
 
-    async function initMediaPipeModels(needSegmentation) {
+    async function initMediaPipeModels(needSegmentation, needFace) {
       if (!visionFileset) {
         visionFileset = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
@@ -989,6 +1096,7 @@
       }
 
       if (!handLandmarker) {
+        loadingText.textContent = "Memuat AI deteksi tangan...";
         handLandmarker = await createWithGpuFallback((delegate) =>
           HandLandmarker.createFromOptions(visionFileset, {
             baseOptions: {
@@ -1000,6 +1108,26 @@
             numHands: 2,
             minHandDetectionConfidence: 0.5,
             minHandPresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          })
+        );
+      }
+
+      if (needFace && !faceLandmarker) {
+        loadingText.textContent = "Memuat AI deteksi ekspresi wajah...";
+        faceLandmarker = await createWithGpuFallback((delegate) =>
+          FaceLandmarker.createFromOptions(visionFileset, {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+              delegate
+            },
+            runningMode: "VIDEO",
+            numFaces: 1,
+            outputFaceBlendshapes: true,
+            outputFacialTransformationMatrixes: false,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
             minTrackingConfidence: 0.5
           })
         );
@@ -1034,7 +1162,7 @@
             invertSegMask = false;
           }
         } catch (segErr) {
-          console.warn("Segmentasi tidak didukung di perangkat ini, efek tetap jalan:", segErr);
+          console.warn("Segmentasi tidak didukung di perangkat ini:", segErr);
           imageSegmenter = null;
           settings.segmentation = false;
           draftSettings.segmentation = false;
@@ -1072,7 +1200,8 @@
 
       mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       video.srcObject = mediaStream;
-      lastVideoTime = -1;
+      lastHandVideoTime = -1;
+      lastFaceVideoTime = -1;
       hasValidMask = false;
 
       await new Promise((resolve) => {
@@ -1147,7 +1276,7 @@
       return { x: nx, y: ny };
     }
 
-    // ===== GESTURE DETECTION LOGIC =====
+    // ===== HAND GESTURE DETECTION LOGIC =====
     function distPx(a, b, vw, vh) {
       const dx = (a.x - b.x) * vw;
       const dy = (a.y - b.y) * vh;
@@ -1236,17 +1365,11 @@
       };
     }
 
-    // Cek apakah tangan tidak mengepal & posisinya tidak tegak vertikal (untuk 67 meme)
     function isPalmOpen67(lm, wlm) {
       if (wlm) {
         const wPalm = Math.max(dist3D(wlm[0], wlm[9]), 0.02);
         let openFingers = 0;
-        const fingers = [
-          [5, 8],
-          [9, 12],
-          [13, 16],
-          [17, 20]
-        ];
+        const fingers = [[5, 8], [9, 12], [13, 16], [17, 20]];
         for (const [mcp, tip] of fingers) {
           const tipW = dist3D(wlm[tip], wlm[0]);
           const mcpW = dist3D(wlm[mcp], wlm[0]);
@@ -1256,11 +1379,7 @@
           }
         }
         if (openFingers < 2) return false;
-
-        // Jangan terpicu jika kedua tangan tegak lurus ke atas seperti melambaikan "Hands Up"
-        if (wlm[12].y - wlm[0].y < -0.145) {
-          return false;
-        }
+        if (wlm[12].y - wlm[0].y < -0.145) return false;
       }
       return true;
     }
@@ -1280,16 +1399,9 @@
         return false;
       }
 
-      // Kedua pergelangan tangan terpisah secara horizontal (bukan berhimpitan)
-      if (Math.abs(lmA[0].x - lmB[0].x) < 0.08) {
-        return false;
-      }
+      if (Math.abs(lmA[0].x - lmB[0].x) < 0.08) return false;
+      if (!isPalmOpen67(lmA, wlmA) || !isPalmOpen67(lmB, wlmB)) return false;
 
-      if (!isPalmOpen67(lmA, wlmA) || !isPalmOpen67(lmB, wlmB)) {
-        return false;
-      }
-
-      // Urutkan tangan kiri & kanan secara posisi X
       const leftLm = lmA[0].x < lmB[0].x ? lmA : lmB;
       const rightLm = lmA[0].x < lmB[0].x ? lmB : lmA;
 
@@ -1297,7 +1409,6 @@
       const yR = (rightLm[0].y + rightLm[9].y) * 0.5;
       const diff = yL - yR;
 
-      // Reset pelacakan jika jeda terlalu lama (> 900ms)
       if (!seesaw67.initialized || now - seesaw67.lastPoseTime > 900) {
         seesaw67.initialized = true;
         seesaw67.anchor = diff;
@@ -1310,8 +1421,8 @@
 
       seesaw67.lastPoseTime = now;
 
-      const MIN_START = 0.024; // Awal ayunan minimal 2.4% tinggi frame
-      const MIN_SWING = 0.032; // Ayunan balik seesaw minimal 3.2% tinggi frame
+      const MIN_START = 0.024;
+      const MIN_SWING = 0.032;
       let triggered = false;
 
       if (seesaw67.trend === 0) {
@@ -1353,14 +1464,15 @@
       return triggered;
     }
 
-    function processGestures(now, handResult, vw, vh, cw, ch, mirrored) {
-      const landmarksList = handResult.landmarks;
+    function processHandGestures(now, handResult, vw, vh, cw, ch, mirrored) {
+      const landmarksList = handResult.landmarks || [];
+      latestHandLandmarks = landmarksList;
       const worldList = handResult.worldLandmarks || [];
       let detected = null;
       let heartCenterRaw = null;
       let triggered67 = false;
 
-      if (landmarksList && landmarksList.length === 2) {
+      if (landmarksList.length === 2) {
         const [a, b] = landmarksList;
         const wA = worldList[0] || null;
         const wB = worldList[1] || null;
@@ -1395,7 +1507,7 @@
         fxState.fireworksTimer = 3.8;
         fxState.fireworksCooldown = 2.0;
         spawnFireworkVolley(cw, ch);
-        fxState.activeLabel = "🎆 Kembang Api (2 Jempol)!";
+        fxState.activeHandLabel = "🎆 Kembang Api (2 Jempol)!";
       }
 
       if (holdCounters.heart_hands >= 2 && heartCenterRaw) {
@@ -1407,23 +1519,392 @@
         fxState.heartOriginX = mapped.x;
         fxState.heartOriginY = mapped.y;
         fxState.heartsTimer = 1.6;
-        fxState.activeLabel = "❤️ Hati Merah (Heart Hands)!";
+        fxState.activeHandLabel = "❤️ Hati Merah (Heart Hands)!";
       }
 
       if (holdCounters.two_rock_on >= 3) {
         fxState.laserTimer = 2.8;
-        fxState.activeLabel = "⚡ Lampu Laser (2 Tangan Metal)!";
+        fxState.activeHandLabel = "⚡ Lampu Laser (2 Tangan Metal)!";
       }
 
       if (triggered67) {
         const wasInactive = fxState.sixSevenTimer <= 0.1;
         fxState.sixSevenTimer = 2.8;
-        if (wasInactive) {
-          fxState.sixSevenPop = 1.0;
-        }
+        if (wasInactive) fxState.sixSevenPop = 1.0;
         spawnSixSevenBurst(cw, ch);
-        fxState.activeLabel = "🤲 6-7!! (Meme 67 Kid)";
+        fxState.activeHandLabel = "🤲 6-7!! (Meme 67 Kid)";
       }
+    }
+
+    // ===== FACE EXPRESSION DETECTION LOGIC =====
+    function sampleVideoRgb3x3(nx, ny, vw, vh) {
+      const px = Math.max(0, Math.min(vw - 4, Math.round(nx * vw) - 2));
+      const py = Math.max(0, Math.min(vh - 4, Math.round(ny * vh) - 2));
+      sampleCtx.drawImage(video, px, py, 4, 4, 0, 0, 3, 3);
+      const data = sampleCtx.getImageData(0, 0, 3, 3).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+      }
+      return { r: r / 9, g: g / 9, b: b / 9 };
+    }
+
+    function detectTongueOutVisual(flm, vw, vh) {
+      // Sample tengah bawah mulut (lidah di antara bibir atas & bawah)
+      const mx = (flm[13].x + flm[14].x) * 0.5;
+      const my = flm[13].y * 0.35 + flm[14].y * 0.65;
+      // Sample tepi bibir bawah (untuk lidah menjulur ke bawah)
+      const lx = flm[14].x;
+      const ly = flm[14].y * 0.55 + flm[17].y * 0.45;
+      // Sample pipi sebagai pembanding warna kulit
+      const cx = flm[205].x;
+      const cy = flm[205].y;
+
+      const m = sampleVideoRgb3x3(mx, my, vw, vh);
+      const l = sampleVideoRgb3x3(lx, ly, vw, vh);
+      const c = sampleVideoRgb3x3(cx, cy, vw, vh);
+
+      const lumaM = 0.299 * m.r + 0.587 * m.g + 0.114 * m.b;
+      const redM = m.r - 0.5 * (m.g + m.b);
+      const redL = l.r - 0.5 * (l.g + l.b);
+      const redC = c.r - 0.5 * (c.g + c.b);
+
+      // Lidah berwarna merah muda terang (bukan rongga gelap & bukan gigi putih)
+      const insideIsPink = lumaM > 62 && m.r > 88 && redM > 19 && (m.r - m.g) > 14;
+      const brighterThanCavityVsSkin = redM > redC + 5 || (redM > 26 && redL > 22);
+      return insideIsPink && brighterThanCavityVsSkin;
+    }
+
+    function isHandNearMouth(flm, vw, vh) {
+      if (!latestHandLandmarks || latestHandLandmarks.length === 0) return false;
+      const mouthCenter = {
+        x: (flm[13].x + flm[14].x) * 0.5,
+        y: (flm[13].y + flm[14].y) * 0.5
+      };
+      const faceWidth = Math.max(distPx(flm[234], flm[454], vw, vh), 20);
+      const threshold = faceWidth * 0.95;
+
+      const checkPts = [0, 5, 9, 13, 17, 8, 12, 16];
+      for (const handLm of latestHandLandmarks) {
+        for (const idx of checkPts) {
+          if (distPx(handLm[idx], mouthCenter, vw, vh) < threshold) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function processFaceExpressions(faceResult, vw, vh, cw, ch, mirrored) {
+      if (!faceResult.faceLandmarks || faceResult.faceLandmarks.length === 0) {
+        for (const k of Object.keys(faceHoldCounters)) {
+          faceHoldCounters[k] = Math.max(0, faceHoldCounters[k] - 1);
+        }
+        return;
+      }
+
+      const flm = faceResult.faceLandmarks[0];
+      const categories = faceResult.faceBlendshapes?.[0]?.categories;
+      if (!categories) return;
+
+      const bs = {};
+      for (const cat of categories) {
+        bs[cat.categoryName] = cat.score;
+      }
+
+      // Titik wajah untuk posisi spawn emoji
+      const faceTop = flm[10];
+      const faceLeft = flm[234];
+      const faceRight = flm[454];
+      const mappedCenter = mapLandmarkToCanvasNorm(
+        (faceLeft.x + faceRight.x) * 0.5,
+        faceTop.y * 0.6 + flm[1].y * 0.4,
+        vw, vh, cw, ch, mirrored
+      );
+      fxState.faceOriginX = mappedCenter.x;
+      fxState.faceOriginY = mappedCenter.y;
+
+      const blinkL = bs.eyeBlinkLeft || 0;
+      const blinkR = bs.eyeBlinkRight || 0;
+      const squintAvg = ((bs.eyeSquintLeft || 0) + (bs.eyeSquintRight || 0)) * 0.5;
+      const eyeWideAvg = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
+
+      const browDownAvg = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
+      const browInnerUp = bs.browInnerUp || 0;
+      const browOuterUpAvg = ((bs.browOuterUpLeft || 0) + (bs.browOuterUpRight || 0)) * 0.5;
+
+      const smileL = bs.mouthSmileLeft || 0;
+      const smileR = bs.mouthSmileRight || 0;
+      const smileAvg = (smileL + smileR) * 0.5;
+      const smileDiff = Math.abs(smileL - smileR);
+
+      const jawOpen = bs.jawOpen || 0;
+      const mouthFunnel = bs.mouthFunnel || 0;
+      const mouthFrownAvg = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
+      const mouthPressAvg = ((bs.mouthPressLeft || 0) + (bs.mouthPressRight || 0)) * 0.5;
+      const noseSneerAvg = ((bs.noseSneerLeft || 0) + (bs.noseSneerRight || 0)) * 0.5;
+
+      const handNearMouth = isHandNearMouth(flm, vw, vh);
+      const blinkAvg = (blinkL + blinkR) * 0.5;
+
+      let detectedType = null;
+      let chosenEmoji = "";
+      let labelText = "";
+
+      // 1. 🥱 Menguap (WAJIB ada tangan di dekat/menutup mulut)
+      if (
+        handNearMouth &&
+        smileAvg < 0.35 &&
+        browDownAvg < 0.35 &&
+        (jawOpen > 0.14 || blinkAvg > 0.24 || squintAvg > 0.25)
+      ) {
+        detectedType = "yawn";
+        chosenEmoji = "🥱";
+        labelText = "🥱 Menguap (Hand + Yawn)!";
+      }
+      // 2. 😉 Kedip Sebelah (Wink)
+      else if (
+        ((blinkL > 0.44 && blinkR < 0.24) || (blinkR > 0.44 && blinkL < 0.24)) &&
+        Math.abs(blinkL - blinkR) > 0.26
+      ) {
+        detectedType = "wink";
+        chosenEmoji = "😉";
+        labelText = "😉 Kedip (Wink)!";
+      }
+      // 3. 😠 Marah (Angry)
+      else if (
+        smileAvg < 0.24 &&
+        (browDownAvg > 0.31 || (browDownAvg > 0.21 && (noseSneerAvg > 0.22 || squintAvg > 0.26 || mouthPressAvg > 0.18 || mouthFrownAvg > 0.2)))
+      ) {
+        detectedType = "angry";
+        chosenEmoji = "😠";
+        labelText = "😠 Marah!";
+      }
+      // 4. 😮 / 😦 / 😯 / 😧 / 😲 Kaget (Surprised)
+      else if (
+        smileAvg < 0.36 &&
+        browDownAvg < 0.26 &&
+        ((jawOpen > 0.26 && (browInnerUp > 0.2 || browOuterUpAvg > 0.2 || eyeWideAvg > 0.24)) ||
+         jawOpen > 0.46 ||
+         (mouthFunnel > 0.28 && (browInnerUp > 0.22 || eyeWideAvg > 0.24)))
+      ) {
+        detectedType = "surprised";
+        if (eyeWideAvg > 0.34 && jawOpen > 0.38) {
+          chosenEmoji = "😲";
+        } else if (mouthFrownAvg > 0.14 && browInnerUp > 0.25) {
+          chosenEmoji = "😧";
+        } else if (mouthFrownAvg > 0.14) {
+          chosenEmoji = "😦";
+        } else if (jawOpen < 0.32 || mouthFunnel > 0.26) {
+          chosenEmoji = "😯";
+        } else {
+          chosenEmoji = "😮";
+        }
+        labelText = `${chosenEmoji} Kaget!`;
+      }
+      // 5. 😛 Julurkan Lidah (Tongue Out)
+      else if (
+        jawOpen > 0.12 &&
+        smileAvg < 0.42 &&
+        browDownAvg < 0.35 &&
+        detectTongueOutVisual(flm, vw, vh)
+      ) {
+        detectedType = "tongue";
+        chosenEmoji = "😛";
+        labelText = "😛 Julur Lidah!";
+      }
+      // 6. 😏 Senyum Miring (Smirk)
+      else if (
+        Math.max(smileL, smileR) > 0.28 &&
+        smileDiff > 0.16 &&
+        Math.min(smileL, smileR) < 0.26 &&
+        jawOpen < 0.22
+      ) {
+        detectedType = "smirk";
+        chosenEmoji = "😏";
+        labelText = "😏 Smirk!";
+      }
+      // 7. 😄 Senyum Lebar (Happy)
+      else if (
+        (smileAvg > 0.42 || (smileAvg > 0.3 && jawOpen > 0.11)) &&
+        smileDiff < 0.26
+      ) {
+        detectedType = "happy";
+        chosenEmoji = "😄";
+        labelText = "😄 Senyum Bahagia!";
+      }
+
+      for (const key of Object.keys(faceHoldCounters)) {
+        if (key === detectedType) {
+          faceHoldCounters[key] = Math.min(faceHoldCounters[key] + 1, 8);
+        } else {
+          faceHoldCounters[key] = Math.max(faceHoldCounters[key] - 1, 0);
+        }
+      }
+
+      if (detectedType && faceHoldCounters[detectedType] >= 2) {
+        fxState.activeFaceLabel = labelText;
+        fxState.faceLabelTimer = 1.1;
+
+        if (fxState.faceSpawnCooldown <= 0) {
+          spawnAnimatedEmoji(detectedType, chosenEmoji, cw, ch);
+          fxState.faceSpawnCooldown = detectedType === "yawn" ? 0.34 : 0.22;
+        }
+      }
+    }
+
+    // ===== ANIMATED FLOATING EMOJIS (NO FADE!) =====
+    function spawnAnimatedEmoji(type, emoji, cw, ch) {
+      if (animatedEmojis.length >= 26) {
+        animatedEmojis.shift();
+      }
+
+      const base = Math.min(cw, ch);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const spreadX = base * (0.14 + Math.random() * 0.22) * side;
+
+      const x = Math.max(base * 0.1, Math.min(cw - base * 0.1, fxState.faceOriginX * cw + spreadX));
+      const y = Math.max(base * 0.15, Math.min(ch * 0.78, fxState.faceOriginY * ch + (Math.random() - 0.5) * base * 0.14));
+
+      animatedEmojis.push({
+        type,
+        emoji,
+        x,
+        y,
+        vx: side * base * (0.04 + Math.random() * 0.08),
+        vy: -base * (type === "yawn" ? 0.14 : 0.22 + Math.random() * 0.12),
+        size: base * (0.095 + Math.random() * 0.045),
+        age: 0,
+        duration: type === "yawn" ? 2.1 : 1.65 + Math.random() * 0.35,
+        phase: Math.random() * Math.PI * 2,
+        dir: side
+      });
+    }
+
+    function updateAndDrawAnimatedEmojis(dt, cw, ch) {
+      if (animatedEmojis.length === 0) return;
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = animatedEmojis.length - 1; i >= 0; i--) {
+        const e = animatedEmojis[i];
+        e.age += dt;
+
+        if (e.age >= e.duration) {
+          animatedEmojis.splice(i, 1);
+          continue;
+        }
+
+        // Gerak dasar
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+
+        const t = e.age;
+        const remain = e.duration - e.age;
+
+        // Pop-in elastis & pop-out cepat TANPA fade (selalu opacity = 1)
+        let popScale = 1;
+        if (t < 0.18) {
+          const p = t / 0.18;
+          popScale = p < 0.7 ? (p / 0.7) * 1.24 : 1.24 - ((p - 0.7) / 0.3) * 0.24;
+        } else if (remain < 0.14) {
+          const p = remain / 0.14;
+          popScale = p > 0.65 ? 1 + (1 - p) * 0.45 : (p / 0.65) * 1.15;
+        }
+
+        let offsetX = 0;
+        let offsetY = 0;
+        let sx = 1;
+        let sy = 1;
+        let rot = 0;
+
+        switch (e.type) {
+          case "wink": {
+            // Miring genit + squash-bounce berirama
+            const beat = Math.abs(Math.sin(t * 7.5 + e.phase));
+            offsetX = Math.sin(t * 4.5 + e.phase) * e.size * 0.35;
+            rot = Math.sin(t * 6 + e.phase) * 0.25;
+            sx = 1 + (1 - beat) * 0.18;
+            sy = 1 - (1 - beat) * 0.16;
+            break;
+          }
+          case "happy": {
+            // Lompat-lompat ceria dengan efek gravitasi
+            const hop = Math.abs(Math.sin(t * 9.5 + e.phase));
+            offsetY = -hop * e.size * 0.55;
+            offsetX = Math.sin(t * 5 + e.phase) * e.size * 0.22;
+            rot = Math.cos(t * 9.5 + e.phase) * 0.18;
+            sx = hop < 0.2 ? 1.22 : 0.92 + hop * 0.12;
+            sy = hop < 0.2 ? 0.8 : 1.12 - hop * 0.08;
+            break;
+          }
+          case "tongue": {
+            // Goyang zig-zag jahil + putaran kecil
+            offsetX = Math.sin(t * 11 + e.phase) * e.size * 0.52;
+            offsetY = Math.cos(t * 11 + e.phase) * e.size * 0.16;
+            rot = Math.sin(t * 11 + e.phase) * 0.36;
+            sx = 1 + Math.sin(t * 14) * 0.14;
+            sy = 1 - Math.sin(t * 14) * 0.14;
+            break;
+          }
+          case "smirk": {
+            // Meluncur miring dengan ayunan swagger
+            offsetX = e.dir * t * e.size * 0.5;
+            rot = e.dir * 0.2 + Math.sin(t * 5 + e.phase) * 0.14;
+            const pulse = 1 + Math.sin(t * 6.5 + e.phase) * 0.14;
+            sx = pulse;
+            sy = pulse;
+            break;
+          }
+          case "yawn": {
+            // Meregang mengantuk perlahan kiri-kanan
+            const stretch = Math.sin(t * 3.8 + e.phase);
+            offsetX = Math.sin(t * 2.5 + e.phase) * e.size * 0.28;
+            rot = Math.sin(t * 2.5 + e.phase) * 0.16;
+            sx = 1 + stretch * 0.18;
+            sy = 1 - stretch * 0.16;
+            break;
+          }
+          case "surprised": {
+            // Kaget: bergetar cepat + denyut besar-kecil
+            const pulse = 1.05 + Math.sin(t * 13 + e.phase) * 0.18;
+            offsetX = Math.sin(t * 34 + e.phase) * e.size * 0.08;
+            offsetY = Math.cos(t * 29 + e.phase) * e.size * 0.08;
+            rot = Math.sin(t * 16 + e.phase) * 0.15;
+            sx = pulse;
+            sy = pulse;
+            break;
+          }
+          case "angry": {
+            // Marah: getaran keras cepat + hentakan membesar
+            offsetX = Math.sin(t * 42 + e.phase) * e.size * 0.14;
+            offsetY = Math.cos(t * 38 + e.phase) * e.size * 0.1;
+            rot = Math.sin(t * 28 + e.phase) * 0.22;
+            const rage = 1.08 + Math.abs(Math.sin(t * 10 + e.phase)) * 0.2;
+            sx = rage;
+            sy = rage;
+            break;
+          }
+        }
+
+        ctx.save();
+        ctx.translate(e.x + offsetX, e.y + offsetY);
+        ctx.rotate(rot);
+        ctx.scale(popScale * sx, popScale * sy);
+        ctx.globalAlpha = 1;
+
+        ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+        ctx.shadowBlur = 12;
+        ctx.font = `${Math.round(e.size)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.fillText(e.emoji, 0, 0);
+        ctx.restore();
+      }
+
+      ctx.restore();
     }
 
     // ===== VISUAL EFFECTS: 1. FIREWORKS =====
@@ -1861,6 +2342,8 @@
       if (fxState.heartsTimer > 0) fxState.heartsTimer = Math.max(0, fxState.heartsTimer - dt);
       if (fxState.laserTimer > 0) fxState.laserTimer = Math.max(0, fxState.laserTimer - dt);
       if (fxState.sixSevenTimer > 0) fxState.sixSevenTimer = Math.max(0, fxState.sixSevenTimer - dt);
+      if (fxState.faceLabelTimer > 0) fxState.faceLabelTimer = Math.max(0, fxState.faceLabelTimer - dt);
+      if (fxState.faceSpawnCooldown > 0) fxState.faceSpawnCooldown = Math.max(0, fxState.faceSpawnCooldown - dt);
 
       const cw = outputCanvas.width;
       const ch = outputCanvas.height;
@@ -1878,21 +2361,49 @@
         fxState.laserTimer > 0 ||
         fxState.laserIntensity > 0.01;
 
-      const handInterval = settings.aiSpeed === "light" ? 45 : 16;
-      if (handLandmarker && video.currentTime !== lastVideoTime && (now - lastHandInferTime) >= handInterval) {
+      let ranHeavyInferenceThisFrame = false;
+
+      // 1. AI Deteksi Tangan
+      const handInterval = settings.aiSpeed === "light" ? 45 : 18;
+      if (handLandmarker && video.currentTime !== lastHandVideoTime && (now - lastHandInferTime) >= handInterval) {
         lastHandInferTime = now;
-        lastVideoTime = video.currentTime;
+        lastHandVideoTime = video.currentTime;
+        ranHeavyInferenceThisFrame = true;
         const ts = Math.max(Math.round(now), lastHandTs + 1);
         lastHandTs = ts;
 
         try {
           const handResult = handLandmarker.detectForVideo(video, ts);
-          processGestures(now, handResult, vw, vh, cw, ch, mirrored);
+          processHandGestures(now, handResult, vw, vh, cw, ch, mirrored);
         } catch (err) {
           console.warn("Hand inference error:", err);
         }
       }
 
+      // 2. AI Deteksi Ekspresi Wajah (di Mode Ringan diselang-seling frame agar tetap anti-lag)
+      const faceInterval = settings.aiSpeed === "light" ? 60 : 24;
+      const allowFaceThisFrame = settings.aiSpeed === "fast" || !ranHeavyInferenceThisFrame;
+      if (
+        settings.faceReaction &&
+        faceLandmarker &&
+        allowFaceThisFrame &&
+        video.currentTime !== lastFaceVideoTime &&
+        (now - lastFaceInferTime) >= faceInterval
+      ) {
+        lastFaceInferTime = now;
+        lastFaceVideoTime = video.currentTime;
+        const fts = Math.max(Math.round(now), lastFaceTs + 1);
+        lastFaceTs = fts;
+
+        try {
+          const faceResult = faceLandmarker.detectForVideo(video, fts);
+          processFaceExpressions(faceResult, vw, vh, cw, ch, mirrored);
+        } catch (err) {
+          console.warn("Face inference error:", err);
+        }
+      }
+
+      // 3. AI Segmentasi saat efek belakang (Fireworks/Laser) aktif
       const segInterval = settings.aiSpeed === "light" ? 48 : 28;
       if (settings.segmentation && imageSegmenter && hasBgEffect && (now - lastSegInferTime) >= segInterval) {
         lastSegInferTime = now;
@@ -1914,11 +2425,12 @@
         }
       }
 
+      // 4. Render Video + Efek Latar Belakang
       drawVideoCover(ctx, video, cw, ch, mirrored);
-
       updateAndDrawLasers(dt, cw, ch);
       updateAndDrawFireworks(dt, cw, ch);
 
+      // 5. Timpa tubuh pengguna di depan efek belakang jika Segmentasi ON
       if (settings.segmentation && imageSegmenter && hasBgEffect && hasValidMask) {
         personCtx.clearRect(0, 0, cw, ch);
         personCtx.globalCompositeOperation = "source-over";
@@ -1930,10 +2442,13 @@
         ctx.drawImage(personCanvas, 0, 0);
       }
 
+      // 6. Efek Depan (Hati Merah, Meme 67, & Emoji Wajah Animasi)
       updateAndDrawHearts(dt, cw, ch);
       updateAndDrawSixSeven(dt, cw, ch);
+      updateAndDrawAnimatedEmojis(dt, cw, ch);
 
-      const anyEffectActive =
+      // 7. Update Status Pill & FPS
+      const handEffectActive =
         hasBgEffect ||
         fxState.heartsTimer > 0 ||
         floatingHearts.length > 0 ||
@@ -1941,11 +2456,16 @@
         fxState.sixSevenOpacity > 0.01 ||
         sixSevenParticles.length > 0;
 
-      if (anyEffectActive && fxState.activeLabel) {
-        reactionBadge.textContent = fxState.activeLabel;
+      const faceEffectActive = fxState.faceLabelTimer > 0 || animatedEmojis.length > 0;
+
+      if (faceEffectActive && fxState.activeFaceLabel) {
+        reactionBadge.textContent = fxState.activeFaceLabel;
+        reactionBadge.classList.add("active");
+      } else if (handEffectActive && fxState.activeHandLabel) {
+        reactionBadge.textContent = fxState.activeHandLabel;
         reactionBadge.classList.add("active");
       } else {
-        reactionBadge.textContent = "Gestur: 👍👍 | 🫶 | 🤘🤘 | 🤲 67";
+        reactionBadge.textContent = "Tunjukkan gestur tangan atau ekspresi wajah";
         reactionBadge.classList.remove("active");
       }
 
