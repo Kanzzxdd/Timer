@@ -513,6 +513,7 @@
       place-items: center;
       font-size: 22px;
       flex-shrink: 0;
+      font-weight: 800;
     }
 
     .gesture-text strong {
@@ -675,7 +676,7 @@
         <button type="button" class="modal-close" id="closeInstructionsBtn" aria-label="Tutup">×</button>
       </div>
       <p class="modal-subtitle">
-        Arahkan kedua tangan ke kamera dan tahan sebentar gestur berikut untuk memunculkan efek reaksi:
+        Arahkan kedua tangan ke kamera dan lakukan salah satu gestur berikut untuk memunculkan efek reaksi:
       </p>
 
       <div class="gesture-list">
@@ -700,6 +701,14 @@
           <div class="gesture-text">
             <strong>2 Tangan Metal / Rock → Lampu Laser</strong>
             <span>Rentangkan jari telunjuk & kelingking di kedua tangan (jari tengah & manis ditekuk) untuk pesta lampu laser.</span>
+          </div>
+        </div>
+
+        <div class="gesture-item">
+          <div class="gesture-emoji" style="font-size: 19px; color: #ffd166;">67</div>
+          <div class="gesture-text">
+            <strong>Gerakan Meme 67 Kid → Angka 67</strong>
+            <span>Buka kedua telapak tangan menghadap ke atas, lalu gerakkan naik-turun bergantian seperti menimbang (gerakan 6-7).</span>
           </div>
         </div>
       </div>
@@ -764,7 +773,6 @@
     };
     let draftSettings = { ...settings };
 
-    // Sync UI awal sesuai default device
     function syncSettingsUI(target) {
       document.querySelectorAll("#resolutionOptions .choice-btn").forEach(btn => {
         btn.classList.toggle("active", Number(btn.dataset.res) === target.resolution);
@@ -810,16 +818,30 @@
       two_rock_on: 0
     };
 
+    // Tracker gerakan seesaw Meme 67 Kid
+    const seesaw67 = {
+      samples: [],       // { t, diff, yL, yR }
+      lastPoseTime: 0,
+      sideState: 0,      // -1 (kiri lebih tinggi), +1 (kanan lebih tinggi), 0 (netral)
+      lastFlipTime: 0,
+      cooldownUntil: 0
+    };
+
     const fxState = {
       fireworksTimer: 0,
       fireworksCooldown: 0,
       heartsTimer: 0,
       heartSpawnAccum: 0,
-      heartOriginX: 0.5, // in canvas [0..1]
+      heartOriginX: 0.5,
       heartOriginY: 0.55,
       laserTimer: 0,
       laserIntensity: 0,
       laserPhase: 0,
+      sixSevenTimer: 0,
+      sixSevenOpacity: 0,
+      sixSevenPhase: 0,
+      sixSevenPop: 0,
+      sixSevenSpawnAccum: 0,
       activeLabel: ""
     };
 
@@ -827,6 +849,7 @@
     const fireworkBursts = [];
     const sparks = [];
     const floatingHearts = [];
+    const sixSevenParticles = [];
 
     // ===== UI EVENT LISTENERS =====
     document.querySelectorAll("#resolutionOptions .choice-btn").forEach(btn => {
@@ -1069,20 +1092,17 @@
       if (rect.width === 0 || rect.height === 0) return;
 
       const stageAspect = rect.width / rect.height;
-      const targetShortSide = settings.resolution; // 480, 720, or 1080
+      const targetShortSide = settings.resolution;
 
       let cw, ch;
       if (stageAspect >= 1) {
-        // Landscape (Desktop / Tablet 16:9 atau Mobile Landscape)
         ch = targetShortSide;
         cw = Math.round(ch * stageAspect);
       } else {
-        // Portrait (Mobile Fullscreen)
         cw = targetShortSide;
         ch = Math.round(cw / stageAspect);
       }
 
-      // Pastikan dimensi genap
       cw = Math.max(2, cw + (cw % 2));
       ch = Math.max(2, ch + (ch % 2));
 
@@ -1134,6 +1154,10 @@
       return Math.hypot(dx, dy);
     }
 
+    function dist3D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    }
+
     function isFingerExtended(lm, mcp, pip, tip, vw, vh) {
       const tipW = distPx(lm[tip], lm[0], vw, vh);
       const pipW = distPx(lm[pip], lm[0], vw, vh);
@@ -1150,7 +1174,6 @@
 
     function isHandThumbsUp(lm, vw, vh) {
       const palm = Math.max(distPx(lm[0], lm[9], vw, vh), 1);
-      // Ibu jari menunjuk ke atas (y makin kecil = makin atas)
       const thumbUp = lm[4].y < lm[3].y && lm[3].y < lm[2].y;
       const thumbAboveIndexMcp = (lm[5].y - lm[4].y) * vh > palm * 0.2;
       const thumbExtended = distPx(lm[4], lm[2], vw, vh) > palm * 0.4;
@@ -1189,17 +1212,13 @@
       const palmB = Math.max(distPx(lmB[0], lmB[9], vw, vh), 1);
       const avgPalm = (palmA + palmB) * 0.5;
 
-      // Pergelangan tangan terpisah (bukan satu tangan terdeteksi ganda)
       if (distPx(lmA[0], lmB[0], vw, vh) < avgPalm * 0.7) return null;
 
-      // Ujung ibu jari bertemu di bawah
       const thumbClose = distPx(lmA[4], lmB[4], vw, vh) < avgPalm * 1.1;
-      // Ujung telunjuk atau jari tengah bertemu di atas membentuk lengkungan hati
       const indexClose = distPx(lmA[8], lmB[8], vw, vh) < avgPalm * 1.1;
       const middleClose = distPx(lmA[12], lmB[12], vw, vh) < avgPalm * 1.1;
       if (!thumbClose || (!indexClose && !middleClose)) return null;
 
-      // Bagian atas jari harus lebih tinggi daripada bagian bawah ibu jari
       const topY = indexClose
         ? (lmA[8].y + lmB[8].y) * 0.5
         : (lmA[12].y + lmB[12].y) * 0.5;
@@ -1217,12 +1236,133 @@
       };
     }
 
-    function processGestures(landmarksList, vw, vh, cw, ch, mirrored) {
+    // Cek apakah tangan terbuka rileks dalam pose telapak menghadap ke atas (67 meme)
+    function isPalmOpen67(lm, wlm, vw, vh) {
+      const palm2D = Math.max(distPx(lm[0], lm[9], vw, vh), 1);
+
+      // Pastikan bukan kepalan tangan menggunakan 3D worldLandmarks (jika ada) atau 2D
+      if (wlm) {
+        const wPalm = Math.max(dist3D(wlm[0], wlm[9]), 0.02);
+        let openFingers = 0;
+        const pairs = [
+          [5, 6, 8],
+          [9, 10, 12],
+          [13, 14, 16],
+          [17, 18, 20]
+        ];
+        for (const [mcp, pip, tip] of pairs) {
+          const tipW = dist3D(wlm[tip], wlm[0]);
+          const mcpW = dist3D(wlm[mcp], wlm[0]);
+          const tipMcp = dist3D(wlm[tip], wlm[mcp]);
+          if (tipW > mcpW * 1.05 && tipMcp > wPalm * 0.42) {
+            openFingers++;
+          }
+        }
+        if (openFingers < 3) return false;
+      }
+
+      // Telapak relatif mendatar/menghadap atas (bukan menunjuk vertikal ke atas/bawah penuh)
+      const wristToMidTipY = (lm[12].y - lm[0].y) * vh;
+      if (wristToMidTipY < -palm2D * 1.45 || wristToMidTipY > palm2D * 0.8) {
+        return false;
+      }
+
+      // Ibu jari & kelingking terentang secara horizontal (telapak menghadap kamera/atas)
+      const palmWidth2D = distPx(lm[5], lm[17], vw, vh);
+      if (palmWidth2D < palm2D * 0.35) return false;
+
+      return true;
+    }
+
+    function detect67Seesaw(now, lmA, lmB, wlmA, wlmB, vw, vh) {
+      // Jangan deteksi saat tangan menutup (thumbs up / rock / heart)
+      if (
+        isHandThumbsUp(lmA, vw, vh) || isHandThumbsUp(lmB, vw, vh) ||
+        isHandRockOn(lmA, vw, vh) || isHandRockOn(lmB, vw, vh)
+      ) {
+        return false;
+      }
+
+      const palmA = Math.max(distPx(lmA[0], lmA[9], vw, vh), 1);
+      const palmB = Math.max(distPx(lmB[0], lmB[9], vw, vh), 1);
+      const avgPalm = (palmA + palmB) * 0.5;
+
+      // Kedua tangan harus terpisah horizontal di depan badan
+      if (Math.abs(lmA[0].x - lmB[0].x) * vw < avgPalm * 0.9) {
+        return false;
+      }
+
+      if (!isPalmOpen67(lmA, wlmA, vw, vh) || !isPalmOpen67(lmB, wlmB, vw, vh)) {
+        return false;
+      }
+
+      // Urutkan tangan kiri & kanan secara posisi di layar
+      const leftLm = lmA[0].x < lmB[0].x ? lmA : lmB;
+      const rightLm = lmA[0].x < lmB[0].x ? lmB : lmA;
+
+      const yL = (leftLm[0].y + leftLm[9].y) * 0.5;
+      const yR = (rightLm[0].y + rightLm[9].y) * 0.5;
+      const diff = yL - yR; // negatif => kiri lebih tinggi; positif => kanan lebih tinggi
+
+      seesaw67.lastPoseTime = now;
+      seesaw67.samples.push({ t: now, diff, yL, yR });
+
+      // Simpan riwayat 950ms terakhir
+      while (seesaw67.samples.length > 0 && now - seesaw67.samples[0].t > 950) {
+        seesaw67.samples.shift();
+      }
+
+      // Ambang perubahan ketinggian antar kedua tangan (seesaw)
+      const threshold = 0.032;
+      let triggered = false;
+
+      if (diff < -threshold) {
+        if (seesaw67.sideState === 1 && now - seesaw67.lastFlipTime < 800) {
+          triggered = true;
+        }
+        if (seesaw67.sideState !== -1) {
+          seesaw67.sideState = -1;
+          seesaw67.lastFlipTime = now;
+        }
+      } else if (diff > threshold) {
+        if (seesaw67.sideState === -1 && now - seesaw67.lastFlipTime < 800) {
+          triggered = true;
+        }
+        if (seesaw67.sideState !== 1) {
+          seesaw67.sideState = 1;
+          seesaw67.lastFlipTime = now;
+        }
+      }
+
+      // Pastikan kedua tangan benar-benar punya ayunan berlawanan (bukan kamera bergoyang)
+      if (triggered && seesaw67.samples.length >= 3) {
+        let minD = Infinity;
+        let maxD = -Infinity;
+        for (const s of seesaw67.samples) {
+          if (s.diff < minD) minD = s.diff;
+          if (s.diff > maxD) maxD = s.diff;
+        }
+        if (maxD - minD >= 0.07 && now >= seesaw67.cooldownUntil) {
+          seesaw67.cooldownUntil = now + 260;
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    function processGestures(now, handResult, vw, vh, cw, ch, mirrored) {
+      const landmarksList = handResult.landmarks;
+      const worldList = handResult.worldLandmarks || [];
       let detected = null;
       let heartCenterRaw = null;
+      let triggered67 = false;
 
       if (landmarksList && landmarksList.length === 2) {
         const [a, b] = landmarksList;
+        const wA = worldList[0] || null;
+        const wB = worldList[1] || null;
+
         const heart = detectHeartHands(a, b, vw, vh);
         if (heart) {
           detected = "heart_hands";
@@ -1231,10 +1371,14 @@
           detected = "two_thumbs_up";
         } else if (isHandRockOn(a, vw, vh) && isHandRockOn(b, vw, vh)) {
           detected = "two_rock_on";
+        } else {
+          triggered67 = detect67Seesaw(now, a, b, wA, wB, vw, vh);
         }
+      } else if (now - seesaw67.lastPoseTime > 320) {
+        seesaw67.samples.length = 0;
+        seesaw67.sideState = 0;
       }
 
-      // Debounce hold counter agar tidak berkedip
       for (const key of Object.keys(holdCounters)) {
         if (key === detected) {
           holdCounters[key] = Math.min(holdCounters[key] + 1, 10);
@@ -1266,6 +1410,16 @@
         fxState.laserTimer = 2.8;
         fxState.activeLabel = "⚡ Lampu Laser (2 Tangan Metal)!";
       }
+
+      if (triggered67) {
+        const wasInactive = fxState.sixSevenTimer <= 0.1;
+        fxState.sixSevenTimer = 2.6;
+        if (wasInactive) {
+          fxState.sixSevenPop = 1.0;
+        }
+        spawnSixSevenBurst(cw, ch);
+        fxState.activeLabel = "🤲 6-7!! (Meme 67 Kid)";
+      }
     }
 
     // ===== VISUAL EFFECTS: 1. FIREWORKS =====
@@ -1277,7 +1431,6 @@
     ];
 
     function spawnFireworkVolley(cw, ch) {
-      // Jadwalkan beberapa ledakan bertahap seperti di video
       const delays = [0, 0.28, 0.62, 1.05, 1.45];
       delays.forEach((delay, idx) => {
         fireworkBursts.push({
@@ -1347,7 +1500,6 @@
         const flicker = 0.72 + Math.random() * 0.28;
         const alpha = Math.max(0, Math.min(1, s.life * flicker));
 
-        // Ekor cahaya
         ctx.globalAlpha = alpha * 0.85;
         ctx.strokeStyle = s.color;
         ctx.lineWidth = s.size;
@@ -1357,7 +1509,6 @@
         ctx.lineTo(s.x, s.y);
         ctx.stroke();
 
-        // Titik bokeh berpendar
         if (s.bokeh) {
           ctx.globalAlpha = alpha * 0.35;
           ctx.fillStyle = s.color;
@@ -1431,11 +1582,9 @@
         ctx.rotate(h.rot);
         ctx.globalAlpha = alpha * 0.94;
 
-        // Glow merah
         ctx.shadowColor = "rgba(255, 30, 75, 0.7)";
         ctx.shadowBlur = 16;
 
-        // Gradasi 3D merah hati
         const grad = ctx.createRadialGradient(-h.size * 0.22, h.size * 0.2, h.size * 0.08, 0, h.size * 0.5, h.size * 1.1);
         grad.addColorStop(0, "#ff758f");
         grad.addColorStop(0.45, "#ff1e42");
@@ -1464,7 +1613,6 @@
 
       ctx.save();
 
-      // Nuansa gelap ungu panggung di latar belakang
       ctx.globalAlpha = intensity * 0.52;
       const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.72, 10, cw * 0.5, ch * 0.55, Math.max(cw, ch) * 0.75);
       bgGrad.addColorStop(0, "#3b0764");
@@ -1473,7 +1621,6 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Sinar laser menyapu
       ctx.globalCompositeOperation = "lighter";
       const origins = [
         { x: cw * 0.5, y: ch * 0.78 },
@@ -1499,7 +1646,6 @@
         const ex = orig.x + Math.cos(ang) * maxLen;
         const ey = orig.y + Math.sin(ang) * maxLen;
 
-        // Glow luar
         ctx.globalAlpha = intensity * 0.36;
         ctx.strokeStyle = b.color;
         ctx.lineWidth = b.w * 2.6;
@@ -1509,7 +1655,6 @@
         ctx.lineTo(ex, ey);
         ctx.stroke();
 
-        // Inti sinar terang
         ctx.globalAlpha = intensity * 0.88;
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = Math.max(2, b.w * 0.38);
@@ -1519,7 +1664,6 @@
         ctx.stroke();
       }
 
-      // Titik sumber cahaya di belakang badan
       ctx.globalAlpha = intensity * 0.7;
       const orb = ctx.createRadialGradient(cw * 0.5, ch * 0.74, 2, cw * 0.5, ch * 0.74, Math.min(cw, ch) * 0.32);
       orb.addColorStop(0, "rgba(255, 190, 240, 0.95)");
@@ -1531,6 +1675,126 @@
       ctx.fill();
 
       ctx.restore();
+    }
+
+    // ===== VISUAL EFFECTS: 4. MEME "67" =====
+    const SIX_SEVEN_TEXTS = ["67", "6 7", "67!", "6", "7"];
+    const SIX_SEVEN_COLORS = ["#ffd166", "#ff2e93", "#22d3ee", "#ffffff", "#a3e635"];
+
+    function spawnSixSevenBurst(cw, ch) {
+      const base = Math.min(cw, ch);
+      for (let i = 0; i < 8; i++) {
+        if (sixSevenParticles.length >= 36) break;
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+        const speed = base * (0.24 + Math.random() * 0.35);
+        sixSevenParticles.push({
+          x: cw * (0.28 + Math.random() * 0.44),
+          y: ch * (0.22 + Math.random() * 0.32),
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          text: SIX_SEVEN_TEXTS[Math.floor(Math.random() * SIX_SEVEN_TEXTS.length)],
+          color: SIX_SEVEN_COLORS[Math.floor(Math.random() * SIX_SEVEN_COLORS.length)],
+          size: base * (0.045 + Math.random() * 0.045),
+          rot: (Math.random() - 0.5) * 0.5,
+          rotSpeed: (Math.random() - 0.5) * 2.0,
+          life: 1.0,
+          decay: 0.7 + Math.random() * 0.45
+        });
+      }
+    }
+
+    function updateAndDrawSixSeven(dt, cw, ch) {
+      if (fxState.sixSevenTimer > 0) {
+        fxState.sixSevenOpacity = Math.min(1, fxState.sixSevenOpacity + dt * 6);
+        fxState.sixSevenSpawnAccum += dt;
+        if (fxState.sixSevenSpawnAccum >= 0.32) {
+          fxState.sixSevenSpawnAccum = 0;
+          spawnSixSevenBurst(cw, ch);
+        }
+      } else {
+        fxState.sixSevenOpacity = Math.max(0, fxState.sixSevenOpacity - dt * 3);
+      }
+
+      if (fxState.sixSevenPop > 0) {
+        fxState.sixSevenPop = Math.max(0, fxState.sixSevenPop - dt * 3.5);
+      }
+
+      // Update partikel angka 67 kecil
+      for (let i = sixSevenParticles.length - 1; i >= 0; i--) {
+        const p = sixSevenParticles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += Math.min(cw, ch) * 0.35 * dt;
+        p.rot += p.rotSpeed * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) {
+          sixSevenParticles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = Math.min(1, p.life * 1.4);
+        ctx.font = `900 ${Math.round(p.size)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = Math.max(3, p.size * 0.16);
+        ctx.strokeStyle = "#0b0914";
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, 0, 0);
+        ctx.restore();
+      }
+
+      if (fxState.sixSevenOpacity <= 0.01) return;
+
+      fxState.sixSevenPhase += dt * 7.2;
+      const base = Math.min(cw, ch);
+      const fontSize = Math.round(base * 0.23);
+      const bounceAmp = base * 0.036;
+      const popScale = 1 + Math.sin(fxState.sixSevenPop * Math.PI) * 0.28;
+
+      const cx = cw * 0.5;
+      const cy = ch * 0.25;
+      const gap = fontSize * 0.42;
+
+      // Gerakan seesaw berlawanan antara angka "6" dan "7"
+      const offset6 = Math.sin(fxState.sixSevenPhase) * bounceAmp;
+      const offset7 = -Math.sin(fxState.sixSevenPhase) * bounceAmp;
+      const tilt6 = Math.sin(fxState.sixSevenPhase) * 0.12 - 0.05;
+      const tilt7 = -Math.sin(fxState.sixSevenPhase) * 0.12 + 0.05;
+
+      function drawBigDigit(digit, x, y, tilt, gradTop, gradBot, glowColor) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        ctx.scale(popScale, popScale);
+        ctx.globalAlpha = fxState.sixSevenOpacity;
+
+        ctx.font = `900 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = fontSize * 0.25;
+
+        ctx.lineJoin = "round";
+        ctx.lineWidth = Math.max(6, fontSize * 0.14);
+        ctx.strokeStyle = "#090812";
+        ctx.strokeText(digit, 0, 0);
+
+        const grad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.5);
+        grad.addColorStop(0, gradTop);
+        grad.addColorStop(1, gradBot);
+        ctx.fillStyle = grad;
+        ctx.fillText(digit, 0, 0);
+
+        ctx.restore();
+      }
+
+      drawBigDigit("6", cx - gap, cy + offset6, tilt6, "#fff7d6", "#ffbe0b", "rgba(255, 190, 11, 0.85)");
+      drawBigDigit("7", cx + gap, cy + offset7, tilt7, "#e0f2fe", "#ff2e93", "rgba(255, 46, 147, 0.85)");
     }
 
     // ===== UPDATE SEGMENTATION MASK =====
@@ -1590,11 +1854,11 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
 
-      // Update timer efek
       if (fxState.fireworksTimer > 0) fxState.fireworksTimer = Math.max(0, fxState.fireworksTimer - dt);
       if (fxState.fireworksCooldown > 0) fxState.fireworksCooldown = Math.max(0, fxState.fireworksCooldown - dt);
       if (fxState.heartsTimer > 0) fxState.heartsTimer = Math.max(0, fxState.heartsTimer - dt);
       if (fxState.laserTimer > 0) fxState.laserTimer = Math.max(0, fxState.laserTimer - dt);
+      if (fxState.sixSevenTimer > 0) fxState.sixSevenTimer = Math.max(0, fxState.sixSevenTimer - dt);
 
       const cw = outputCanvas.width;
       const ch = outputCanvas.height;
@@ -1612,7 +1876,7 @@
         fxState.laserTimer > 0 ||
         fxState.laserIntensity > 0.01;
 
-      // 1. Jalankan AI Deteksi Tangan (throttled sesuai mode kecepatan)
+      // 1. Jalankan AI Deteksi Tangan
       const handInterval = settings.aiSpeed === "light" ? 45 : 16;
       if (handLandmarker && video.currentTime !== lastVideoTime && (now - lastHandInferTime) >= handInterval) {
         lastHandInferTime = now;
@@ -1622,13 +1886,13 @@
 
         try {
           const handResult = handLandmarker.detectForVideo(video, ts);
-          processGestures(handResult.landmarks, vw, vh, cw, ch, mirrored);
+          processGestures(now, handResult, vw, vh, cw, ch, mirrored);
         } catch (err) {
           console.warn("Hand inference error:", err);
         }
       }
 
-      // 2. Jalankan AI Segmentasi hanya saat efek belakang (Fireworks/Laser) aktif & toggle ON
+      // 2. Jalankan AI Segmentasi saat efek belakang (Fireworks/Laser) aktif
       const segInterval = settings.aiSpeed === "light" ? 48 : 28;
       if (settings.segmentation && imageSegmenter && hasBgEffect && (now - lastSegInferTime) >= segInterval) {
         lastSegInferTime = now;
@@ -1650,14 +1914,14 @@
         }
       }
 
-      // 3. Gambar Frame Dasar Video Kamera
+      // 3. Gambar Video Kamera
       drawVideoCover(ctx, video, cw, ch, mirrored);
 
       // 4. Gambar Efek Latar Belakang (Laser & Kembang Api)
       updateAndDrawLasers(dt, cw, ch);
       updateAndDrawFireworks(dt, cw, ch);
 
-      // 5. Jika AI Segmentasi aktif & efek belakang sedang jalan, timpa tubuh pengguna di depan efek!
+      // 5. Timpa tubuh pengguna di depan efek belakang jika Segmentasi ON
       if (settings.segmentation && imageSegmenter && hasBgEffect && hasValidMask) {
         personCtx.clearRect(0, 0, cw, ch);
         personCtx.globalCompositeOperation = "source-over";
@@ -1669,16 +1933,24 @@
         ctx.drawImage(personCanvas, 0, 0);
       }
 
-      // 6. Gambar Efek Depan (Hati Merah melayang dari tangan)
+      // 6. Gambar Efek Depan (Hati Merah & Meme 67)
       updateAndDrawHearts(dt, cw, ch);
+      updateAndDrawSixSeven(dt, cw, ch);
 
       // 7. Update Status Pill & FPS
-      const anyEffectActive = hasBgEffect || fxState.heartsTimer > 0 || floatingHearts.length > 0;
+      const anyEffectActive =
+        hasBgEffect ||
+        fxState.heartsTimer > 0 ||
+        floatingHearts.length > 0 ||
+        fxState.sixSevenTimer > 0 ||
+        fxState.sixSevenOpacity > 0.01 ||
+        sixSevenParticles.length > 0;
+
       if (anyEffectActive && fxState.activeLabel) {
         reactionBadge.textContent = fxState.activeLabel;
         reactionBadge.classList.add("active");
       } else {
-        reactionBadge.textContent = "Tunjukkan gestur: 👍👍  |  🫶  |  🤘🤘";
+        reactionBadge.textContent = "Gestur: 👍👍 | 🫶 | 🤘🤘 | 🤲 67";
         reactionBadge.classList.remove("active");
       }
 
